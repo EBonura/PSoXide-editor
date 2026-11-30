@@ -12,7 +12,7 @@
 # SDK and engine examples are compiled individually with explicit PSX
 # cargo flags from this Makefile.
 
-.PHONY: help check test test-all canaries fmt fmt-check lint lint-policy-guard runtime-numeric-guard clean clean-guest-stage run run-fast run-live run-release editor-ui-screenshot ui-screens ui-bless preview-golden pgo web web-bundle web-stage-disc itch-web validate validate-repeat validate-bless \
+.PHONY: help check test test-all quick canaries fmt fmt-check lint lint-policy-guard runtime-numeric-guard clean clean-guest-stage run run-fast run-live run-release editor-ui-screenshot ui-screens ui-bless preview-golden pgo web web-bundle web-stage-disc itch-web validate validate-repeat validate-bless \
         test-sdk \
         psxed assets \
 	examples hello-tri hello-tri-disc hello-input hello-input-disc hello-ot hello-ot-disc \
@@ -56,6 +56,7 @@ help:
 	@echo "    make clean        - cargo clean all workspaces"
 	@echo "    make run          - launch the desktop frontend with an optimised editor"
 	@echo "    make run-fast     - launch with faster editor rebuilds and a slower viewport"
+	@echo "    make quick        - quick gate for a UI change: clippy and the UI suite (full gates before landing)"
 	@echo "    make run-live     - launch the editor with the live MCP server (EDITOR_PROJECT=projects/<name>)"
 	@echo "    make preview-golden - print the preview hashes of the reference levels after an intended change"
 	@echo "    make run-release  - launch the fully optimised desktop frontend"
@@ -284,6 +285,12 @@ test:
 
 test-all:
 	cargo test --workspace --features psoxide-emulator/editor
+
+# The quick gate for a change to the editor's UI crate alone: clippy on the
+# editor crates and the UI suite. Run check, lint and test before landing.
+quick:
+	cargo clippy -p psxed-ui -p psxed-mcp --all-targets --all-features -- -D warnings
+	cargo test -p psxed-ui --lib
 
 canaries:
 	cargo test --workspace --features psoxide-emulator/editor -- --ignored

@@ -158,6 +158,12 @@ codegen-units = 16
 # members -- so emulator-core (the host interpreter + GPU/SPU emulation) and
 # psx-gte-core (the per-vertex GTE math), where ~all emulation time goes, need
 # explicit entries to actually run fast.
+# Line tables only: backtraces keep their file and line, and the compiler and
+# the linker skip the variable and type records that make up most of a debug
+# build's size. Set `debug = true` here for a session in a debugger.
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.dev.package."*"]
 opt-level = 3
 [profile.dev.package.emulator-core]
