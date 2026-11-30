@@ -4658,22 +4658,6 @@ pub(crate) fn short_path(path: &Path) -> String {
         .unwrap_or_else(|| path.display().to_string())
 }
 
-pub(crate) fn project_menu_label(path: &Path) -> String {
-    let folder = short_path(path);
-    let project_file = path.join("project.ron");
-    let Ok(project) = ProjectDocument::load_from_path(&project_file) else {
-        return folder;
-    };
-    let name = project.name.trim();
-    if name.is_empty() {
-        folder
-    } else if psxed_project::project_file_stem(name) == folder {
-        name.to_string()
-    } else {
-        format!("{name} ({folder})")
-    }
-}
-
 pub(crate) fn paths_equivalent(a: &Path, b: &Path) -> bool {
     match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
         (Ok(a), Ok(b)) => a == b,

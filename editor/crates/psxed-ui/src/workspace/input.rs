@@ -64,6 +64,7 @@ impl EditorWorkspace {
     ) {
         let consume_save = consume_save_shortcut(ctx);
         let consume_new = consume_command_shortcut(ctx, egui::Key::N);
+        let consume_projects = consume_command_shortcut(ctx, egui::Key::O);
         let consume_build = consume_command_shortcut(ctx, egui::Key::B);
         let consume_play = consume_command_shortcut(ctx, egui::Key::Enter);
         // A focused text field keeps Cmd+Z / Cmd+Shift+Z for its own text
@@ -95,6 +96,10 @@ impl EditorWorkspace {
         };
         if consume_save {
             self.save_project_from_ui();
+        }
+        if consume_projects {
+            self.open_project_screen();
+            return;
         }
         if consume_new {
             self.open_new_project_dialog();
@@ -819,9 +824,14 @@ impl EditorWorkspace {
                 self.open_new_project_dialog();
                 ui.close_menu();
             }
-            ui.menu_button(icons::label(icons::FOLDER, "Project"), |ui| {
-                self.draw_project_switch_menu(ui);
-            });
+            if ui
+                .button(menu_label("Projects...", &command_shortcut_text("O")))
+                .on_hover_text("Every project, with a picture of its level")
+                .clicked()
+            {
+                self.open_project_screen();
+                ui.close_menu();
+            }
             if ui
                 .button("Rename Project...")
                 .on_hover_text("Rename the project (the same as clicking its name)")

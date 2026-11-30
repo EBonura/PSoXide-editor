@@ -51,6 +51,14 @@ impl EditorWorkspace {
         // shortcuts would otherwise edit (or undo) the project behind it,
         // and Delete Project has no text field to hold keyboard focus.
         let dialog_open = !matches!(self.modal, Modal::None);
+        // The project screen takes the window: nothing of the open project
+        // is drawn or edited behind it, only the dialogs it can raise.
+        if self.project_screen.is_open() {
+            self.draw_project_screen(ctx);
+            self.draw_new_project_dialog(ctx);
+            self.draw_unsaved_changes_dialog(ctx);
+            return;
+        }
         if !playtest_captured && !dialog_open {
             self.handle_global_shortcuts(ctx, playtest_status);
         }

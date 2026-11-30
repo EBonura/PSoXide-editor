@@ -18,6 +18,7 @@ mod material_lab;
 mod model_animation_viewer;
 pub mod model_import_preview;
 mod play_mode;
+mod project_screen;
 mod redraw;
 pub use redraw::publish_preview_animated;
 mod selection;
@@ -620,6 +621,8 @@ pub struct EditorWorkspace {
     /// resource browser selection so repeated placement doesn't lose
     /// the chosen Model/Profile/Image after each click.
     place_resource: Option<ResourceId>,
+    /// The screen of every project, with a picture of each level.
+    project_screen: project_screen::ProjectScreen,
     /// Live Top-view node drag (see `drag_selected_node`).
     node_drag_2d: Option<NodeDrag2d>,
     snap_units: u16,
@@ -2303,6 +2306,7 @@ impl EditorWorkspace {
             active_tool: ViewTool::Select,
             place_kind: PlaceKind::PointLightMarker,
             place_resource: None,
+            project_screen: project_screen::ProjectScreen::default(),
             node_drag_2d: None,
             snap_units: 16,
             show_grid: editor_visibility.show_grid,
@@ -2928,27 +2932,6 @@ impl EditorWorkspace {
             short_path(&self.project_dir)
         );
         Ok(())
-    }
-
-    fn draw_project_switch_menu(&mut self, ui: &mut egui::Ui) {
-        match psxed_project::list_projects() {
-            Ok(projects) if projects.is_empty() => {
-                ui.weak("No projects found");
-            }
-            Ok(projects) => {
-                for path in projects {
-                    let current = paths_equivalent(&self.project_dir, &path);
-                    let label = project_menu_label(&path);
-                    if ui.selectable_label(current, label).clicked() {
-                        self.open_project_from_menu(&path);
-                        ui.close_menu();
-                    }
-                }
-            }
-            Err(error) => {
-                ui.weak(format!("Could not list projects: {error}"));
-            }
-        }
     }
 
     /// Debug-only focus hook used by deterministic native-editor captures.

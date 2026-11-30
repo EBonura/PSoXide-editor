@@ -155,3 +155,5 @@ __pycache__/
 
 # Stored gate results (tools/gates/reuse.sh)
 /.gate-results/
+.psxed-thumb.png
+.psxed-thumb.ppm

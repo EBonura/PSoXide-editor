@@ -1139,7 +1139,7 @@ impl EditorWorkspace {
         None
     }
 
-    fn all_world_frame_bounds_3d(&self) -> Option<([f32; 3], [f32; 3])> {
+    pub(crate) fn all_world_frame_bounds_3d(&self) -> Option<([f32; 3], [f32; 3])> {
         let mut bounds = None;
         if let Some(grid) = self
             .project

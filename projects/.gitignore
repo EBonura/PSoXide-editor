@@ -93,3 +93,5 @@ default/source_assets/**/previews/
 zz-far-s10/baked/*
 !zz-far-s10/baked/sky/
 !zz-far-s10/baked/sky/chunk51.psxt
+**/.psxed-thumb.png
+**/.psxed-thumb.ppm
