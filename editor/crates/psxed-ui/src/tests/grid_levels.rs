@@ -333,3 +333,27 @@ fn the_slab_options_and_help_draw_and_a_pose_shows_the_cutaway() {
         );
     }
 }
+
+/// A room with cells that are not whole sectors takes no upper floor (the
+/// level format keeps storeys to whole-sector rooms): the tool says so at
+/// the press, with what to do, and changes nothing.
+#[test]
+fn an_upper_floor_in_a_room_with_finer_cells_says_why_at_the_press() {
+    use psxed_project::grid::leaf::LeafKey;
+    let mut rig = GridRig::top("slab-fine", hall());
+    {
+        let world = rig.ws.project.active_scene_mut().world.grid_mut().unwrap();
+        let key = LeafKey::sector([0, 0]);
+        assert!(psxed_project::grid::tree::subdivide_all_to(&mut world.rooms[0], &[key], 3) > 0);
+    }
+    let before = rig.ws.project.clone();
+    insert_slab(&mut rig, 4.0);
+    assert!(
+        rig.ws
+            .status
+            .contains("Build the upper storey as a room of its own"),
+        "{}",
+        rig.ws.status
+    );
+    assert!(rig.ws.project == before);
+}

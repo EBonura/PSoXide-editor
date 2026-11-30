@@ -101,6 +101,9 @@ pub(crate) struct SlabLive {
     material: Option<ResourceId>,
 }
 
+/// Why a room with finer cells takes no upper floor, and what to do.
+pub(super) const MIXED_CELLS: &str = "Upper floor: this room has cells that are not whole sectors (a door or an opening, Sculpt and Cells make them), and a room with storeys must be whole sectors. Build the upper storey as a room of its own";
+
 /// The gesture over the current region, or why there is none.
 fn start(ws: &EditorWorkspace) -> Result<SlabLive, String> {
     let region = ws.grid.verb.region.clone().ok_or("Pick a region first")?;
@@ -117,6 +120,11 @@ fn start(ws: &EditorWorkspace) -> Result<SlabLive, String> {
         .rooms
         .get(region.room)
         .ok_or("The region's room is gone")?;
+    // Said at the press, before a drag that would only be refused: the level
+    // format keeps storeys to rooms of whole sectors.
+    if !room.leaves.is_sectors_only() {
+        return Err(MIXED_CELLS.to_string());
+    }
     let cells: Vec<[i32; 2]> = region.cells().collect();
     let first = cells.first().copied().ok_or("The region is empty")?;
     let base = ws.grid.level.y.map_or_else(

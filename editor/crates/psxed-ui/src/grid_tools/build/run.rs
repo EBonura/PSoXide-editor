@@ -632,16 +632,94 @@ fn terrain(project: &mut ProjectDocument, o: &Options, geo: &Geo) -> Outcome {
         } else {
             Edge::Cliff
         };
-        lay_terrain(w, &p)
+        // The patch replaces the ground, so sectors that Sculpt or Cells
+        // divided are joined back first, on a copy the refusal leaves alone.
+        let mut work = w.clone();
+        let joined = work
+            .rooms
+            .get_mut(room)
+            .map_or(0, |r| join_finer_cells(r, &p.cells));
+        let report = lay_terrain(&mut work, &p)?;
+        *w = work;
+        Ok::<_, psxed_project::grid::edit::verbs::terrain::TerrainRefusal>((report, joined))
     });
     match out {
-        Ok(r) => Outcome::made(format!(
-            "Terrain over {}, steepest {} per sector",
+        Ok((r, joined)) => Outcome::made(format!(
+            "Terrain over {}, steepest {} per sector{}",
             plural(r.cells, "sector", "sectors"),
-            r.steepest
+            r.steepest,
+            if joined > 0 {
+                format!(
+                    ", {} joined back from finer cells",
+                    plural(joined, "sector", "sectors")
+                )
+            } else {
+                String::new()
+            }
         )),
         Err(e) => Outcome::refusal(e.describe()),
     }
+}
+
+/// Join the finer cells of each sector of `cells` back into one sector, so a
+/// terrain patch can replace its ground: the floor and the ceiling keep the
+/// heights the sector's four corners had, and the relief between them goes
+/// (the patch writes its own). A sector whose finer cells carry walls or
+/// storeys is left as it is, for the patch to refuse. Returns the sectors
+/// joined.
+fn join_finer_cells(room: &mut psxed_project::grid::GridRoom, cells: &BTreeSet<[i32; 2]>) -> usize {
+    use psxed_project::grid::leaf::LeafKey;
+    let mut joined = 0;
+    for &cell in cells {
+        let parent = LeafKey::sector(cell);
+        let fine: Vec<LeafKey> = room
+            .leaves()
+            .map(|(k, _)| k)
+            .filter(|k| k.level > parent.level && parent.contains_click(k.min_click()))
+            .collect();
+        if fine.is_empty()
+            || fine.iter().any(|k| {
+                room.leaf(*k)
+                    .is_none_or(|s| !s.is_single_span() || s.wall_count() > 0)
+            })
+        {
+            continue;
+        }
+        // The sector's corners, in the order of a surface's heights.
+        let ([x0, z0], [x1, z1]) = (parent.min_click(), parent.end_click());
+        let corners = [[x0, z0], [x1 - 1, z0], [x1 - 1, z1 - 1], [x0, z1 - 1]];
+        let at = |i: usize| fine.iter().find(|k| k.contains_click(corners[i])).copied();
+        let Some(mut sector) = at(0).and_then(|k| room.leaf(k)).cloned() else {
+            continue;
+        };
+        for i in 1..4 {
+            let Some(from) = at(i).and_then(|k| room.leaf(k)) else {
+                continue;
+            };
+            if let (Some(to), Some(f)) = (sector.ground_floor_mut(), from.ground_floor()) {
+                to.heights[i] = f.heights[i];
+            }
+            if let (Some(to), Some(c)) = (sector.ground_ceiling_mut(), from.ground_ceiling()) {
+                to.heights[i] = c.heights[i];
+            }
+        }
+        if let Some(floor) = sector.ground_floor_mut() {
+            floor.heights_b = None;
+        }
+        if let Some(ceiling) = sector.ground_ceiling_mut() {
+            ceiling.heights_b = None;
+        }
+        for key in &fine {
+            room.remove_leaf(*key);
+        }
+        if room.insert_leaf(parent, sector).is_ok() {
+            joined += 1;
+        }
+    }
+    if joined > 0 {
+        psxed_project::grid::tree::normalize(room);
+    }
+    joined
 }
 
 fn ruin(project: &mut ProjectDocument, o: &Options, geo: &Geo) -> Outcome {

@@ -471,3 +471,41 @@ fn play_from_here_restarts_a_running_playtest_at_the_new_spot() {
     ));
     assert!(rig.ws.status.contains("restarting"), "{}", rig.ws.status);
 }
+
+/// A terrain patch over ground that Sculpt (or Cells) divided joins the
+/// finer cells back and lays the patch, where it used to refuse with "merge
+/// them first" (and cells with relief do not merge).
+#[test]
+fn a_terrain_patch_covers_ground_divided_into_finer_cells() {
+    use psxed_project::grid::leaf::LeafKey;
+    let mut rig = GridRig::top("build-terrain-fine", derived_project_for_tiling(5, 5));
+    {
+        let world = rig.ws.project.active_scene_mut().world.grid_mut().unwrap();
+        let room = &mut world.rooms[0];
+        let key = LeafKey::sector([2, 2]);
+        assert!(psxed_project::grid::tree::subdivide_all_to(room, &[key], 3) > 0);
+        // Relief, so the four do not merge exactly.
+        let child = key.children().unwrap()[0];
+        room.leaf_mut(child)
+            .unwrap()
+            .ground_floor_mut()
+            .unwrap()
+            .heights[2] = 128;
+        assert!(room.sector(2, 2).is_none());
+    }
+    rig.tool(GridTool::Terrain);
+    rig.ws.grid.build.opts.terrain.amplitude = 2;
+    rig.drag(rig.cell_centre(0, 0), rig.cell_centre(4, 4));
+    assert!(rig.ws.status.starts_with("Terrain"), "{}", rig.ws.status);
+    assert!(
+        rig.ws.status.contains("1 sector joined back"),
+        "{}",
+        rig.ws.status
+    );
+    assert!(rig.room(0).sector(2, 2).is_some());
+    rig.ws.do_undo();
+    assert!(
+        rig.room(0).sector(2, 2).is_none(),
+        "one undo step puts the cells back"
+    );
+}
