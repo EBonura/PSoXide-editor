@@ -509,3 +509,27 @@ fn a_terrain_patch_covers_ground_divided_into_finer_cells() {
         "one undo step puts the cells back"
     );
 }
+
+/// The finer cells a door makes carry its opening: a terrain patch over them
+/// is refused in words and changes nothing, the door included.
+#[test]
+fn a_terrain_patch_leaves_the_cells_of_a_door_alone() {
+    let mut rig = GridRig::persp("build-terrain-door", tall());
+    rig.tool(GridTool::Door);
+    rig.drag(at(&rig, 1.0, 512.0, 0.0), at(&rig, 2.0, 512.0, 0.0));
+    assert!(rig.ws.status.starts_with("Door 1"), "{}", rig.ws.status);
+    assert!(
+        !rig.room(0).leaves.is_sectors_only(),
+        "the door divided its sector"
+    );
+    let before = rig.ws.project.clone();
+    rig.tool(GridTool::Terrain);
+    rig.ws.grid.build.opts.terrain.amplitude = 2;
+    rig.drag(at(&rig, 0.5, 0.0, 0.5), at(&rig, 3.5, 0.0, 1.5));
+    assert!(
+        rig.ws.status.contains("a door or an opening"),
+        "{}",
+        rig.ws.status
+    );
+    assert!(rig.ws.project == before);
+}

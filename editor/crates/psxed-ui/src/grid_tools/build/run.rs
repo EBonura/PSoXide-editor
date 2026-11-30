@@ -28,7 +28,7 @@ use psxed_project::grid::edit::verbs::style::Roles;
 use psxed_project::grid::edit::verbs::styled::{
     lay_styled_corridor, lay_styled_room, StyledCorridor, StyledRoom,
 };
-use psxed_project::grid::edit::verbs::terrain::{lay_terrain, Edge, TerrainParams};
+use psxed_project::grid::edit::verbs::terrain::{lay_terrain, Edge, TerrainParams, TerrainRefusal};
 use psxed_project::grid::edit::CellRect;
 use psxed_project::grid::sector::WallEdge;
 use psxed_project::grid::units::SECTOR_UNITS;
@@ -641,7 +641,7 @@ fn terrain(project: &mut ProjectDocument, o: &Options, geo: &Geo) -> Outcome {
             .map_or(0, |r| join_finer_cells(r, &p.cells));
         let report = lay_terrain(&mut work, &p)?;
         *w = work;
-        Ok::<_, psxed_project::grid::edit::verbs::terrain::TerrainRefusal>((report, joined))
+        Ok::<_, TerrainRefusal>((report, joined))
     });
     match out {
         Ok((r, joined)) => Outcome::made(format!(
@@ -657,6 +657,10 @@ fn terrain(project: &mut ProjectDocument, o: &Options, geo: &Geo) -> Outcome {
                 String::new()
             }
         )),
+        Err(TerrainRefusal::FineCells { cell }) => Outcome::refusal(format!(
+            "Sector ({}, {}) is divided into finer cells that carry a wall, a door or an opening: leave it out of the patch",
+            cell[0], cell[1]
+        )),
         Err(e) => Outcome::refusal(e.describe()),
     }
 }
@@ -664,55 +668,21 @@ fn terrain(project: &mut ProjectDocument, o: &Options, geo: &Geo) -> Outcome {
 /// Join the finer cells of each sector of `cells` back into one sector, so a
 /// terrain patch can replace its ground: the floor and the ceiling keep the
 /// heights the sector's four corners had, and the relief between them goes
-/// (the patch writes its own). A sector whose finer cells carry walls or
-/// storeys is left as it is, for the patch to refuse. Returns the sectors
-/// joined.
+/// (the patch writes its own). A sector whose finer cells carry walls,
+/// storeys or edge settings that do not join (a door, an opening) is left as
+/// it is, for the patch to refuse. Returns the sectors joined.
 fn join_finer_cells(room: &mut psxed_project::grid::GridRoom, cells: &BTreeSet<[i32; 2]>) -> usize {
     use psxed_project::grid::leaf::LeafKey;
     let mut joined = 0;
     for &cell in cells {
         let parent = LeafKey::sector(cell);
-        let fine: Vec<LeafKey> = room
-            .leaves()
-            .map(|(k, _)| k)
-            .filter(|k| k.level > parent.level && parent.contains_click(k.min_click()))
-            .collect();
-        if fine.is_empty()
-            || fine.iter().any(|k| {
-                room.leaf(*k)
-                    .is_none_or(|s| !s.is_single_span() || s.wall_count() > 0)
-            })
-        {
+        if room.leaf(parent).is_some() || room.leaf_at(parent.min_click()).is_none() {
             continue;
         }
-        // The sector's corners, in the order of a surface's heights.
-        let ([x0, z0], [x1, z1]) = (parent.min_click(), parent.end_click());
-        let corners = [[x0, z0], [x1 - 1, z0], [x1 - 1, z1 - 1], [x0, z1 - 1]];
-        let at = |i: usize| fine.iter().find(|k| k.contains_click(corners[i])).copied();
-        let Some(mut sector) = at(0).and_then(|k| room.leaf(k)).cloned() else {
-            continue;
-        };
-        for i in 1..4 {
-            let Some(from) = at(i).and_then(|k| room.leaf(k)) else {
-                continue;
-            };
-            if let (Some(to), Some(f)) = (sector.ground_floor_mut(), from.ground_floor()) {
-                to.heights[i] = f.heights[i];
-            }
-            if let (Some(to), Some(c)) = (sector.ground_ceiling_mut(), from.ground_ceiling()) {
-                to.heights[i] = c.heights[i];
-            }
-        }
-        if let Some(floor) = sector.ground_floor_mut() {
-            floor.heights_b = None;
-        }
-        if let Some(ceiling) = sector.ground_ceiling_mut() {
-            ceiling.heights_b = None;
-        }
-        for key in &fine {
-            room.remove_leaf(*key);
-        }
-        if room.insert_leaf(parent, sector).is_ok() {
+        // On a copy: a join that stops half way changes nothing.
+        let mut work = room.clone();
+        if join_children(&mut work, parent) {
+            *room = work;
             joined += 1;
         }
     }
@@ -720,6 +690,61 @@ fn join_finer_cells(room: &mut psxed_project::grid::GridRoom, cells: &BTreeSet<[
         psxed_project::grid::tree::normalize(room);
     }
     joined
+}
+
+/// Join the four children of `parent` into it, joining theirs first, keeping
+/// only the heights of the outer corners. False when a cell is missing or
+/// carries what a join would lose.
+fn join_children(
+    room: &mut psxed_project::grid::GridRoom,
+    parent: psxed_project::grid::leaf::LeafKey,
+) -> bool {
+    use psxed_project::grid::tree::edge_overrides;
+    let Some(children) = parent.children() else {
+        return false;
+    };
+    for child in children {
+        if room.leaf(child).is_none() && !join_children(room, child) {
+            return false;
+        }
+    }
+    let plain = children.iter().all(|k| {
+        room.leaf(*k)
+            .is_some_and(|s| s.is_single_span() && s.wall_count() == 0)
+    });
+    if !plain || !edge_overrides::can_join(room, parent) {
+        return false;
+    }
+    // Children come north-west, north-east, south-west, south-east; a
+    // surface's heights go NW, NE, SE, SW.
+    let Some(mut sector) = room.leaf(children[0]).cloned() else {
+        return false;
+    };
+    for (corner, child) in [(1, children[1]), (2, children[3]), (3, children[2])] {
+        let Some(from) = room.leaf(child) else {
+            return false;
+        };
+        if let (Some(to), Some(f)) = (sector.ground_floor_mut(), from.ground_floor()) {
+            to.heights[corner] = f.heights[corner];
+        }
+        if let (Some(to), Some(c)) = (sector.ground_ceiling_mut(), from.ground_ceiling()) {
+            to.heights[corner] = c.heights[corner];
+        }
+    }
+    if let Some(floor) = sector.ground_floor_mut() {
+        floor.heights_b = None;
+    }
+    if let Some(ceiling) = sector.ground_ceiling_mut() {
+        ceiling.heights_b = None;
+    }
+    for child in children {
+        room.remove_leaf(child);
+    }
+    if room.insert_leaf(parent, sector).is_err() {
+        return false;
+    }
+    edge_overrides::join(room, parent);
+    true
 }
 
 fn ruin(project: &mut ProjectDocument, o: &Options, geo: &Geo) -> Outcome {
