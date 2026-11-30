@@ -73,7 +73,7 @@ fn a_selection_shows_in_the_inspector_and_a_hint_shows_in_the_status_bar() {
     let ctx = full_context();
     let mut ws =
         EditorWorkspace::with_project(test_temp_dir("grid-ui-sel"), flat_project(3, 3, false));
-    ws.apply_grid_pose("tool=select;select=floors:0,0:1,1")
+    ws.apply_grid_pose("tool=edit;select=floors:0,0:1,1")
         .unwrap();
     assert_eq!(ws.grid.selection.len(), 4);
     ws.open_library(crate::grid_tools::LibraryTab::Materials);
@@ -91,7 +91,10 @@ fn a_selection_shows_in_the_inspector_and_a_hint_shows_in_the_status_bar() {
         text.contains("4 faces"),
         "inspector summary missing:\n{text}"
     );
-    assert!(text.contains("Shift range"), "key hints missing:\n{text}");
+    assert!(
+        text.contains("Hover shows the drag"),
+        "key hints missing:\n{text}"
+    );
     assert!(text.contains("sectors"), "budget readout missing:\n{text}");
     assert!(text.contains("Materials"), "palette missing");
 }
@@ -291,10 +294,15 @@ fn the_question_mark_opens_the_key_help_and_escape_closes_it() {
     ));
     assert!(open.contains("Grid editor keys"), "{open}");
     assert!(open.contains("Shift+drag"), "{open}");
-    for title in ["Extrude (U)", "Ramp (Shift+H)", "Stairs (T)", "Overlays"] {
+    for title in [
+        "Edit (V)",
+        "Raise (U)",
+        "Ramp (H)",
+        "Stairs (T)",
+        "Overlays",
+    ] {
         assert!(open.contains(title), "{title}: {open}");
     }
-    assert!(open.contains("Ramp (Shift+H)"), "{open}");
     draw_with_events(
         &mut ws,
         &ctx,

@@ -66,7 +66,7 @@ fn delete_removes_the_light_that_was_just_placed() {
 fn delete_still_removes_the_picked_faces_and_not_a_light() {
     let (mut ws, ctx) = with_a_light();
     ws.clear_node_selection_state();
-    ws.apply_grid_pose("tool=select;select=floors:0,0:0,0")
+    ws.apply_grid_pose("tool=edit;select=floors:0,0:0,0")
         .unwrap();
     let nodes = ws.project.active_scene().nodes().len();
     press(&mut ws, &ctx, egui::Key::Delete, egui::Modifiers::NONE);

@@ -103,7 +103,7 @@ fn the_top_view_draws_and_picks_only_the_walls_of_the_level_at_the_cursor() {
         );
     }
     rig.ws.grid.level.y = Some(list[1].height);
-    rig.ws.grid.tool = GridTool::Select;
+    rig.ws.grid.tool = GridTool::Edit;
     let ctx = full_context();
     let _ = draw_editor(&mut rig.ws, &ctx, true);
 }

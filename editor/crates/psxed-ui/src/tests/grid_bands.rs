@@ -270,7 +270,7 @@ fn click_text(ws: &mut EditorWorkspace, label: &str) {
 #[test]
 fn the_wall_run_context_adds_bands_edits_a_band_and_removes_them() {
     let mut ws = EditorWorkspace::with_project(test_temp_dir("bands-inspector"), project());
-    ws.set_grid_tool(GridTool::Select);
+    ws.set_grid_tool(GridTool::Edit);
     ws.grid.selection.set(vec![GridElement::Face(north())]);
     let text = inspector_text(&mut ws);
     assert!(text.contains("Bands"), "{text}");

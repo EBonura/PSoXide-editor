@@ -33,7 +33,7 @@ fn palette_zoom_captures() {
             (WorkspaceView::Material, "material"),
         ] {
             let mut rig = WindowRig::new();
-            rig.ws.apply_grid_pose("view=3d;tool=select").unwrap();
+            rig.ws.apply_grid_pose("view=3d;tool=edit").unwrap();
             rig.ws.active_workspace = view;
             rig.ws.grid.palette_swatch = size;
             frames(&mut rig, 4);
@@ -47,7 +47,7 @@ fn palette_zoom_captures() {
 
 fn rig() -> WindowRig {
     let mut rig = WindowRig::new();
-    rig.ws.apply_grid_pose("view=3d;tool=select").unwrap();
+    rig.ws.apply_grid_pose("view=3d;tool=edit").unwrap();
     frames(&mut rig, 4);
     rig.open_library();
     rig

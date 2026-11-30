@@ -569,7 +569,7 @@ impl EditorWorkspace {
         }
         // A void triangle has no face; while a tool that can pick it is
         // active, show where it is.
-        if matches!(self.grid.tool, GridTool::Select | GridTool::Split) {
+        if matches!(self.grid.tool, GridTool::Edit | GridTool::Split) {
             self.with_pick_cache(|cache| {
                 for pf in cache.faces.iter().filter(|pf| pf.void) {
                     if !selected.contains(&pf.face) {

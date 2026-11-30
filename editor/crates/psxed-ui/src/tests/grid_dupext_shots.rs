@@ -103,7 +103,7 @@ fn dupext_captures() {
         .unwrap()
         .transform
         .translation = [9.5 * s, 900.0, 1.5 * s];
-    rig.ws.set_grid_tool(GridTool::Select);
+    rig.ws.set_grid_tool(GridTool::Edit);
     rig.ws
         .grid
         .selection
@@ -130,7 +130,7 @@ fn dupext_captures() {
     shot(&rig, "dup-4-dropped-in-3d");
     // Escape leaves nothing.
     rig.ws.apply_grid_pose("view=plan").unwrap();
-    rig.ws.set_grid_tool(GridTool::Select);
+    rig.ws.set_grid_tool(GridTool::Edit);
     rig.ws.grid.selection.set([GridElement::Cell {
         room: 1,
         cell: [9, 1],
@@ -164,7 +164,7 @@ fn dupext_captures() {
         .transform
         .translation = [10.5 * s, 900.0, 2.5 * s];
     rig.ws.replace_node_selection(light);
-    rig.ws.set_grid_tool(GridTool::Select);
+    rig.ws.set_grid_tool(GridTool::Edit);
     frame_hall(&mut rig);
     settle(&mut rig);
     shot(&rig, "dup-6-light-selected");
@@ -185,7 +185,7 @@ fn dupext_captures() {
         [10.5 * s, 4200.0, 9.0 * s],
         [10.5 * s, 0.0, 2.0 * s],
     );
-    rig.ws.set_grid_tool(GridTool::Extrude);
+    rig.ws.set_grid_tool(GridTool::Raise);
     rig.ws.grid.verb.region = Some(Region::from_rect(
         1,
         CellRect::from_corners([9, 1], [11, 2]),
@@ -207,7 +207,7 @@ fn dupext_captures() {
         [10.5 * s, 800.0, 9.0 * s],
         [10.5 * s, 2000.0, 1.0 * s],
     );
-    rig.ws.set_grid_tool(GridTool::Extrude);
+    rig.ws.set_grid_tool(GridTool::Raise);
     rig.ws.grid.verb.surface = ExtrudeSurface::Ceiling;
     rig.ws.grid.verb.region = Some(Region::from_rect(
         1,
@@ -244,7 +244,7 @@ fn dupext_captures() {
             [10.5 * s, 2400.0, 8.0 * s],
             [10.5 * s, 1200.0, -s],
         );
-        rig.ws.set_grid_tool(GridTool::Extrude);
+        rig.ws.set_grid_tool(GridTool::Raise);
         settle(&mut rig);
         let y = if band { 1500.0 } else { 600.0 };
         let from = rig.persp_screen([10.5 * s, y, -s]).unwrap();

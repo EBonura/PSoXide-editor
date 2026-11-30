@@ -246,7 +246,7 @@ fn a_rectangle_one_sector_deep_says_it_needs_a_run() {
 fn the_tools_that_make_heights_offer_to_convert_a_room_with_hand_placed_walls() {
     let mut rig = legacy_plan();
     for (key, tool) in [
-        (egui::Key::U, GridTool::Extrude),
+        (egui::Key::U, GridTool::Raise),
         (egui::Key::H, GridTool::Ramp),
         (egui::Key::T, GridTool::Stairs),
         (egui::Key::X, GridTool::Break),

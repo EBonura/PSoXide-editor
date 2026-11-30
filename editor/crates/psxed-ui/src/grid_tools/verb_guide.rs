@@ -18,12 +18,12 @@ impl EditorWorkspace {
         let tool = self.grid.tool;
         if !matches!(
             tool,
-            GridTool::Extrude | GridTool::Ramp | GridTool::Stairs | GridTool::Slab
+            GridTool::Raise | GridTool::Ramp | GridTool::Stairs | GridTool::Slab
         ) {
             return None;
         }
         let verb = &self.grid.verb;
-        if tool == GridTool::Extrude && matches!(self.grid.gesture, Gesture::Marquee { .. }) {
+        if tool == GridTool::Raise && matches!(self.grid.gesture, Gesture::Marquee { .. }) {
             return Some(format!(
                 "Release to pick the {} in the box ({})",
                 super::extrude_tool::kind_name(verb.box_kind),
@@ -34,7 +34,7 @@ impl EditorWorkspace {
                 }
             ));
         }
-        if tool == GridTool::Extrude
+        if tool == GridTool::Raise
             && verb.surface == ExtrudeSurface::Wall
             && !self.grid.selection.is_empty()
         {
@@ -68,8 +68,7 @@ impl EditorWorkspace {
         }
         let has_region = verb.region.is_some();
         // Extrude with nothing picked yet: press what to move.
-        if tool == GridTool::Extrude && !has_region && verb.path.is_empty() && verb.lasso.is_empty()
-        {
+        if tool == GridTool::Raise && !has_region && verb.path.is_empty() && verb.lasso.is_empty() {
             return Some(self.first_step(tool).to_string());
         }
         // A path or lasso still being clicked out.
@@ -114,7 +113,7 @@ impl EditorWorkspace {
     /// The first step with a rectangle: where the verb goes.
     fn first_step(&self, tool: GridTool) -> &'static str {
         match tool {
-            GridTool::Extrude => {
+            GridTool::Raise => {
                 "Press a floor, a ceiling or a wall piece and drag: it is picked and moves in one go. Shift-drag draws a box that picks many (Shift+Alt adds)"
             }
             GridTool::Ramp => "Drag a rectangle where the ramp goes",
@@ -134,10 +133,10 @@ impl EditorWorkspace {
     fn amount_step(&self, tool: GridTool) -> String {
         let verb = &self.grid.verb;
         match tool {
-            GridTool::Extrude if verb.surface == ExtrudeSurface::Ceiling => {
+            GridTool::Raise if verb.surface == ExtrudeSurface::Ceiling => {
                 "Drag the picked ceilings up or down, or press another to pick it".to_string()
             }
-            GridTool::Extrude => {
+            GridTool::Raise => {
                 "Drag the picked floors up or down, or press another to pick it".to_string()
             }
             GridTool::Ramp => {
@@ -183,11 +182,7 @@ impl EditorWorkspace {
     fn tool_makes_heights(&self) -> bool {
         matches!(
             self.grid.tool,
-            GridTool::Extrude
-                | GridTool::Ramp
-                | GridTool::Stairs
-                | GridTool::Break
-                | GridTool::Floor
+            GridTool::Raise | GridTool::Ramp | GridTool::Stairs | GridTool::Break | GridTool::Floor
         )
     }
 

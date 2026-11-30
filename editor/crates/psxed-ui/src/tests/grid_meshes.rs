@@ -253,7 +253,7 @@ fn placed_then_deselected(rig: &mut GridRig, persp: bool, tool: GridTool) -> u16
 
 #[test]
 fn a_click_on_a_mesh_in_3d_selects_it_with_the_edit_and_select_tools() {
-    for tool in [GridTool::Edit, GridTool::Select] {
+    for tool in [GridTool::Edit, GridTool::Edit] {
         let mut rig = rig("mesh-pick-3d", true);
         let id = placed_then_deselected(&mut rig, true, tool);
         let (lo, hi) = {
@@ -281,7 +281,7 @@ fn a_click_on_a_mesh_in_3d_selects_it_with_the_edit_and_select_tools() {
 
 #[test]
 fn a_click_on_a_mesh_footprint_in_the_top_view_selects_it() {
-    for tool in [GridTool::Edit, GridTool::Select] {
+    for tool in [GridTool::Edit, GridTool::Edit] {
         let mut rig = rig("mesh-pick-top", false);
         let id = placed_then_deselected(&mut rig, false, tool);
         let at = rig.room(0).meshes[0].position;

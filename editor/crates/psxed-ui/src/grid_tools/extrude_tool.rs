@@ -683,7 +683,7 @@ pub(crate) fn step(ws: &mut EditorWorkspace, steps: i32) {
 
 /// `=` and `-` while the Extrude tool works on walls.
 pub(super) fn step_by_key(ws: &mut EditorWorkspace, sign: i32) {
-    if ws.grid.tool == GridTool::Extrude && ws.grid.verb.surface == ExtrudeSurface::Wall {
+    if ws.grid.tool == GridTool::Raise && ws.grid.verb.surface == ExtrudeSurface::Wall {
         let n = ws.grid.verb.wall_steps.max(1);
         step(ws, sign * n);
     }

@@ -169,7 +169,7 @@ fn properties_names_what_is_edited_and_nothing_selected_is_a_hint() {
     assert!(text.contains("Physics"), "{text}");
     // Faces name themselves.
     ws.clear_node_selection_state();
-    ws.apply_grid_pose("tool=select;select=floors:0,0:1,1")
+    ws.apply_grid_pose("tool=edit;select=floors:0,0:1,1")
         .unwrap();
     let text = screen(&mut ws);
     assert!(text.contains("4 faces"), "{text}");
@@ -289,28 +289,23 @@ fn frame_camera_overlays_and_walk_are_labelled_and_debug_is_not_in_the_main_bar(
 fn link_move_and_global_show_only_when_they_have_something_to_act_on() {
     let mut ws =
         EditorWorkspace::with_project(test_temp_dir("layout-link"), flat_project(4, 4, true));
-    ws.set_grid_tool(GridTool::Select);
+    ws.set_grid_tool(GridTool::Edit);
     let text = screen(&mut ws);
     // (The World form is open with nothing selected: it has a Global light of
-    // its own, so only the gizmo's Move and Weld are checked.)
-    for label in ["Weld", "  Move"] {
-        assert!(
-            !text.contains(label),
-            "{label:?} with nothing selected:\n{text}"
-        );
-    }
-    // A corner selected: Link has something to do.
+    // its own, so only the gizmo's Move is checked. Weld is always in the
+    // Edit tool's bar: a drag there always has corners to weld.)
+    assert!(text.contains("Weld"), "{text}");
+    assert!(
+        !text.contains("  Move"),
+        "the gizmo's Move with nothing selected:\n{text}"
+    );
+    // A corner selected: still no gizmo.
     ws.apply_grid_pose("select=vertex:1,1,0").unwrap();
     let text = screen(&mut ws);
     assert!(text.contains("Weld"), "{text}");
     assert!(!text.contains("  Move"), "{text}");
-    // The Height tool always has corners to weld.
-    ws.apply_grid_pose("select=cells:0,0:0,0").unwrap();
-    ws.grid.selection.clear();
-    ws.set_grid_tool(GridTool::Height);
-    assert!(screen(&mut ws).contains("Weld"));
     // A node selected: the gizmo controls.
-    ws.set_grid_tool(GridTool::Select);
+    ws.set_grid_tool(GridTool::Edit);
     ws.place_kind = PlaceKind::PointLightMarker;
     ws.place_at_world_hit([1.5 * S, 0.0, 1.5 * S]);
     let text = screen(&mut ws);

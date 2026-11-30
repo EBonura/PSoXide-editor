@@ -138,8 +138,6 @@ use view::{GridPointer, GridView};
 pub(crate) enum GridTool {
     /// The one context-sensitive tool: what the pointer is over decides.
     Edit,
-    /// Pick, range-select, box-select, shift-drag heights.
-    Select,
     /// Drag a rectangle of floor.
     Floor,
     /// Drag a rectangle of ceiling.
@@ -148,8 +146,6 @@ pub(crate) enum GridTool {
     Wall,
     /// Place free planes on any surface and stretch, turn and move them.
     Plane,
-    /// Raise and lower vertices, edges and faces.
-    Height,
     /// Apply the palette material to clicked faces.
     Paint,
     /// Flip a floor or ceiling's diagonal.
@@ -160,9 +156,9 @@ pub(crate) enum GridTool {
     Bands,
     /// Place, move and turn static meshes (arches, columns, rubble).
     Mesh,
-    /// Extrude: raise or lower a region of floor or ceiling, push wall
-    /// pieces out and in.
-    Extrude,
+    /// Raise or lower a region of floor or ceiling, push wall pieces out
+    /// and in.
+    Raise,
     /// Slope a region from one side to the other.
     Ramp,
     /// Lay a flight of steps along a path.
@@ -242,10 +238,10 @@ impl ToolGroup {
 
 impl GridTool {
     /// Every tool, in strip order (read from the catalog).
-    pub(crate) const ALL: [Self; 32] = {
-        let mut all = [Self::Select; 32];
+    pub(crate) const ALL: [Self; 30] = {
+        let mut all = [Self::Edit; 30];
         let mut i = 0;
-        while i < 32 {
+        while i < 30 {
             all[i] = catalog::CATALOG[i].tool;
             i += 1;
         }
@@ -268,25 +264,23 @@ impl GridTool {
     pub(crate) const fn is_verb(self) -> bool {
         matches!(
             self,
-            Self::Extrude | Self::Ramp | Self::Stairs | Self::Spiral | Self::Break | Self::Slab
+            Self::Raise | Self::Ramp | Self::Stairs | Self::Spiral | Self::Break | Self::Slab
         )
     }
 
     pub(crate) const fn label(self) -> &'static str {
         match self {
             Self::Edit => "Edit",
-            Self::Select => "Select",
             Self::Floor => "Floor",
             Self::Ceiling => "Ceiling",
             Self::Wall => "Wall",
             Self::Plane => "Plane",
             Self::Mesh => "Mesh",
-            Self::Height => "Height",
             Self::Paint => "Paint",
             Self::Split => "Diagonal",
             Self::Place => "Place",
             Self::Bands => "Bands",
-            Self::Extrude => "Extrude",
+            Self::Raise => "Raise",
             Self::Ramp => "Ramp",
             Self::Stairs => "Stairs",
             Self::Spiral => "Spiral",
@@ -327,17 +321,15 @@ impl GridTool {
     pub(crate) const fn key(self) -> egui::Key {
         match self {
             Self::Edit => egui::Key::V,
-            Self::Select => egui::Key::V,
             Self::Floor => egui::Key::F,
             Self::Ceiling => egui::Key::C,
             Self::Wall => egui::Key::F,
             Self::Plane | Self::Mesh => egui::Key::N,
-            Self::Height => egui::Key::H,
             Self::Paint => egui::Key::P,
             Self::Split => egui::Key::C,
             Self::Place => egui::Key::O,
             Self::Bands => egui::Key::E,
-            Self::Extrude => egui::Key::U,
+            Self::Raise => egui::Key::U,
             Self::Ramp => egui::Key::H,
             Self::Stairs | Self::Spiral => egui::Key::T,
             Self::Break => egui::Key::X,
@@ -359,33 +351,24 @@ impl GridTool {
     pub(crate) const fn shift(self) -> bool {
         matches!(
             self,
-            Self::Select
-                | Self::Mesh
-                | Self::Slab
-                | Self::Spiral
-                | Self::Sculpt
-                | Self::Wall
-                | Self::Split
-                | Self::Ramp
+            Self::Mesh | Self::Slab | Self::Spiral | Self::Sculpt | Self::Wall | Self::Split
         )
     }
 
     pub(crate) const fn key_label(self) -> &'static str {
         match self {
             Self::Edit => "V",
-            Self::Select => "Shift+V",
             Self::Floor => "F",
             Self::Ceiling => "C",
             Self::Wall => "Shift+F",
             Self::Plane => "N",
             Self::Mesh => "Shift+N",
-            Self::Height => "H",
             Self::Paint => "P",
             Self::Split => "Shift+C",
             Self::Place => "O",
             Self::Bands => "E",
-            Self::Extrude => "U",
-            Self::Ramp => "Shift+H",
+            Self::Raise => "U",
+            Self::Ramp => "H",
             Self::Stairs => "T",
             Self::Spiral => "Shift+T",
             Self::Break => "X",
@@ -412,9 +395,6 @@ impl GridTool {
             Self::Edit => {
                 "Hover shows what a drag does. Drag a floor to raise it, an edge to slope from it, a corner to lift it, a wall to push the room, a wall's arrow to slide it. Click selects, Shift+drag boxes, R repeats."
             }
-            Self::Select => {
-                "Click a vertex, edge or face. Shift extends a range, Ctrl toggles, drag boxes, Shift-drag raises and lowers."
-            }
             Self::Floor => "Drag a rectangle to create floor. Shift sets the height. Ctrl deletes.",
             Self::Ceiling => {
                 "Drag a rectangle to create ceiling. Shift sets the height. Ctrl deletes."
@@ -428,9 +408,6 @@ impl GridTool {
             Self::Mesh => {
                 "Pick a mesh in the Meshes palette (right dock), click a floor to place it. Drag to move, R turns a quarter, [ and ] 15 degrees, Delete removes. Arches carry a perch at the crown."
             }
-            Self::Height => {
-                "Drag a vertex, edge or face up and down. Alt snaps finer, Alt+drag a face moves one triangle. L welds corners that share a position."
-            }
             Self::Paint => "Click faces to apply the material chosen in the palette. Ctrl samples.",
             Self::Split => {
                 "Click a floor or ceiling to flip its diagonal. Shift+click voids or restores a triangle."
@@ -439,7 +416,7 @@ impl GridTool {
             Self::Bands => {
                 "Hover a wall, click to cut it into bands at the rule. Drag a line to move it, Delete removes it, Shift+click picks a band for the palette."
             }
-            Self::Extrude => {
+            Self::Raise => {
                 "Floors and ceilings: press one and drag it up or down. Shift-drag draws a box that picks the faces of one kind inside it (Shift+Alt adds to the pick), then press a picked one and drag. Walls: press a piece and drag along its normal, out makes an alcove (a band, a niche), in fills; = and - push a step. Alt snaps finer, Esc cancels."
             }
             Self::Ramp => {
@@ -1021,11 +998,10 @@ impl EditorWorkspace {
             self.selection.selected_room = None;
             // The selection (faces, planes, meshes) survives the switch: a
             // tool that acts under the pointer ignores it, and the next tool
-            // that works on a selection (Height, Extrude) finds it intact.
+            // that works on a selection (Edit, Raise) finds it intact.
         }
         self.grid.tool = tool;
         self.active_tool = match tool {
-            GridTool::Select => ViewTool::Select,
             GridTool::Place => ViewTool::Place,
             _ => ViewTool::Select,
         };
@@ -1157,16 +1133,13 @@ impl EditorWorkspace {
         }
         let over = !matches!(self.grid.hover, GridHover::None);
         match self.grid.tool {
-            GridTool::Edit | GridTool::Select if over => C::PointingHand,
+            GridTool::Edit if over => C::PointingHand,
             GridTool::Edit => C::Default,
-            GridTool::Select => C::Default,
-            GridTool::Height if over => C::ResizeVertical,
-            GridTool::Height => C::Default,
             GridTool::Split if over => C::PointingHand,
             GridTool::Split => C::Default,
             GridTool::Bands if over => C::PointingHand,
             GridTool::Bands => C::Default,
-            GridTool::Extrude
+            GridTool::Raise
             | GridTool::Ramp
             | GridTool::Stairs
             | GridTool::Spiral
@@ -1177,7 +1150,7 @@ impl EditorWorkspace {
                 C::ResizeVertical
             }
             GridTool::Floor
-            | GridTool::Extrude
+            | GridTool::Raise
             | GridTool::Ramp
             | GridTool::Stairs
             | GridTool::Spiral

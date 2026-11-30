@@ -500,8 +500,16 @@ fn a_drag_on_the_middle_of_a_selected_floor_raises_it() {
     let middle = at(&rig, 2.5, 0.0, 2.5);
     rig.click(middle);
     rig.drag(middle, middle + Vec2::new(0.0, -60.0));
-    assert!(rig.ws.status.starts_with("Raise floor"), "{}", rig.ws.status);
-    assert!(heights(&rig, [2, 2]).is_some_and(|h| h[0] > 0), "{}", rig.ws.status);
+    assert!(
+        rig.ws.status.starts_with("Raise floor"),
+        "{}",
+        rig.ws.status
+    );
+    assert!(
+        heights(&rig, [2, 2]).is_some_and(|h| h[0] > 0),
+        "{}",
+        rig.ws.status
+    );
 }
 
 #[test]
@@ -517,7 +525,11 @@ fn the_move_command_carries_the_selection_a_sector() {
     // One drag per command: the next drag raises again.
     let middle = at(&rig, 5.5, 0.0, 2.5);
     rig.drag(middle, middle + Vec2::new(0.0, -60.0));
-    assert!(rig.ws.status.starts_with("Raise floor"), "{}", rig.ws.status);
+    assert!(
+        rig.ws.status.starts_with("Raise floor"),
+        "{}",
+        rig.ws.status
+    );
 }
 
 #[test]
@@ -535,14 +547,22 @@ fn the_move_command_refuses_a_collision_and_says_which_cell() {
 fn escape_leaves_the_move_command_and_move_needs_a_floor() {
     let mut rig = edit_rig("edit-move-esc", flat_project(5, 5, true));
     rig.key(egui::Key::M);
-    assert!(rig.ws.status.contains("select a floor"), "{}", rig.ws.status);
+    assert!(
+        rig.ws.status.contains("select a floor"),
+        "{}",
+        rig.ws.status
+    );
     let middle = at(&rig, 2.5, 0.0, 2.5);
     rig.click(middle);
     rig.key(egui::Key::M);
     rig.key(egui::Key::Escape);
     assert_eq!(rig.ws.status, "Move cancelled");
     rig.drag(middle, middle + Vec2::new(0.0, -60.0));
-    assert!(rig.ws.status.starts_with("Raise floor"), "{}", rig.ws.status);
+    assert!(
+        rig.ws.status.starts_with("Raise floor"),
+        "{}",
+        rig.ws.status
+    );
 }
 
 #[test]
@@ -869,4 +889,25 @@ fn a_raised_floor_drags_back_down_after_the_pointer_crossed_its_riser() {
     let top = at(&rig, 2.5, y, 2.9);
     rig.drag(top, top + Vec2::new(0.0, 60.0));
     assert_eq!(heights(&rig, [2, 2]), Some([0; 4]), "{}", rig.ws.status);
+}
+
+/// A wall push follows the pointer on the screen: the travel a sector has
+/// along the wall's normal there pushes one sector, twice that pushes two,
+/// and a short drag pushes nothing.
+#[test]
+fn a_wall_push_goes_a_sector_for_a_sectors_travel_on_the_screen() {
+    for (label, travel, pushed) in [("short", 0.4, 0), ("one", 1.0, 1), ("two", 2.0, 2)] {
+        let mut rig = edit_rig("edit-push-screen", low_derived());
+        let body = at(&rig, 2.5, 512.0 / S, 0.0);
+        let sector = at(&rig, 2.5, 512.0 / S, -1.0) - body;
+        rig.drag(body, body + sector * travel);
+        for z in 1..=3 {
+            assert_eq!(
+                heights(&rig, [2, -z]).is_some(),
+                z <= pushed,
+                "{label}: row -{z}: {}",
+                rig.ws.status
+            );
+        }
+    }
 }

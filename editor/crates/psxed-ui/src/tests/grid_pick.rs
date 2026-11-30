@@ -67,7 +67,7 @@ fn band_materials(rig: &GridRig) -> Vec<Option<ResourceId>> {
 fn a_click_selects_the_band_under_the_pointer_and_a_material_lands_on_it_alone() {
     let mut rig = banded();
     let brick = brick(&mut rig);
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(on_wall(&rig, 300.0));
     rig.ws.choose_palette_material(brick);
     assert_eq!(
@@ -92,28 +92,9 @@ fn a_click_selects_the_band_under_the_pointer_and_a_material_lands_on_it_alone()
 }
 
 #[test]
-fn a_marquee_over_one_band_picks_that_band_only() {
-    let mut rig = banded();
-    let brick = brick(&mut rig);
-    rig.tool(GridTool::Select);
-    let (a, b) = (
-        rig.screen_of([2.2 * S, 100.0, 0.0]),
-        rig.screen_of([2.8 * S, 600.0, 0.0]),
-    );
-    rig.drag(a, b);
-    rig.ws.choose_palette_material(brick);
-    assert_eq!(
-        band_materials(&rig),
-        vec![Some(brick), None],
-        "{}",
-        rig.ws.status
-    );
-}
-
-#[test]
 fn hovering_a_banded_wall_names_the_band_under_the_pointer() {
     let mut rig = banded();
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     let north = FaceRef::derived(
         0,
         [2, 0],
@@ -134,7 +115,7 @@ fn hovering_a_banded_wall_names_the_band_under_the_pointer() {
 #[test]
 fn a_band_selection_shows_in_the_inspector_as_its_wall() {
     let mut rig = banded();
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(on_wall(&rig, 1200.0));
     let world = rig.world();
     let faces = rig.ws.grid.selection.faces(world);
@@ -170,7 +151,7 @@ fn names_a_ceiling(element: &GridElement) -> bool {
 fn from_above_the_ceiling_edges_and_corners_are_not_hoverable() {
     // The rig camera is above the room: the ceiling is culled.
     let mut rig = GridRig::persp("pick-ceiling", derived_project_for_tiling(5, 5));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     let mut tried = 0;
     for z in 0..=5 {
         for x in 0..=5 {
@@ -191,7 +172,7 @@ fn from_above_the_ceiling_edges_and_corners_are_not_hoverable() {
 #[test]
 fn from_above_a_floor_corner_is_still_hoverable() {
     let mut rig = GridRig::persp("pick-floor", derived_project_for_tiling(5, 5));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.move_to(
         rig.screen_of([2.0 * S, 0.0, 2.0 * S]),
         egui::Modifiers::NONE,
@@ -211,7 +192,7 @@ fn from_above_a_floor_corner_is_still_hoverable() {
 #[test]
 fn a_marquee_over_the_room_from_above_takes_no_ceiling() {
     let mut rig = GridRig::persp("pick-marquee", derived_project_for_tiling(5, 5));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.drag(
         Pos2::new(RIG_VIEWPORT.min.x + 4.0, RIG_VIEWPORT.min.y + 4.0),
         Pos2::new(RIG_VIEWPORT.max.x - 4.0, RIG_VIEWPORT.max.y - 4.0),
@@ -242,7 +223,7 @@ fn a_double_sided_wall_still_picks_from_behind() {
             .count()
     };
     let mut rig = GridRig::persp("pick-back-front", derived_project_for_tiling(5, 5));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     assert_eq!(
         walls(&south(&mut rig)),
         0,
@@ -253,7 +234,7 @@ fn a_double_sided_wall_still_picks_from_behind() {
         .defaults
         .closure_facing = ClosureFacing::Both;
     let mut rig = GridRig::persp("pick-back-both", project);
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     assert_eq!(walls(&south(&mut rig)), 1, "a double-sided wall picks");
 }
 
@@ -263,7 +244,7 @@ fn a_double_sided_wall_still_picks_from_behind() {
 fn floors() -> (GridRig, ResourceId) {
     let mut rig = GridRig::top("pick-paint", flat_project(4, 1, false));
     let moss = brick(&mut rig);
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(rig.cell_centre(1, 0));
     rig.click_with(rig.cell_centre(2, 0), egui::Modifiers::COMMAND);
     assert_eq!(rig.ws.grid.selection.len(), 2);

@@ -67,7 +67,7 @@ pub(super) fn through_lens(ws: &EditorWorkspace, region: &Region) -> bool {
         return false;
     };
     match ws.grid.tool {
-        GridTool::Extrude => region.level() != 2,
+        GridTool::Raise => region.level() != 2,
         _ => region.is_fine(world),
     }
 }
@@ -104,7 +104,7 @@ pub(super) fn verb_drag_over(
     let world = ws.project.active_scene().world.grid()?;
     // (drag, largest walkable rise, Level reference to remember)
     let (drag, max, reference) = match ws.grid.tool {
-        GridTool::Extrude if ws.grid.verb.surface == ExtrudeSurface::Ceiling => {
+        GridTool::Raise if ws.grid.verb.surface == ExtrudeSurface::Ceiling => {
             if level != 2 {
                 ws.status = "Ceilings move whole sectors: set the cell size to Sector".to_string();
                 return None;
@@ -115,7 +115,7 @@ pub(super) fn verb_drag_over(
                 None,
             )
         }
-        GridTool::Extrude if fine => {
+        GridTool::Raise if fine => {
             let reference = floor_height_at(world, region.room, cell, level);
             let params = RaiseParams {
                 mode: ws.grid.verb.raise_mode.unwrap_or(RaiseMode::Offset),
@@ -126,7 +126,7 @@ pub(super) fn verb_drag_over(
             let drag = FineDrag::begin(world, region.room, level, &cells, FineVerb::Raise(params))?;
             (VerbDrag::Fine(Box::new(drag)), None, Some(reference))
         }
-        GridTool::Extrude => {
+        GridTool::Raise => {
             let (drag, reference) = raise_drag(ws, region, cell)?;
             (VerbDrag::Raise(drag), None, Some(reference))
         }
@@ -165,7 +165,7 @@ pub(super) fn on_tool_changed(ws: &mut EditorWorkspace) {
         GridTool::Spiral => ws.grid.verb.source = ws.grid.verb.spiral_source,
         GridTool::Stairs => ws.grid.verb.source = ws.grid.verb.stairs_source,
         // Extrude picks with the box and a click: no brush, path or lasso.
-        GridTool::Extrude => ws.grid.verb.source = RegionSource::Marquee,
+        GridTool::Raise => ws.grid.verb.source = RegionSource::Marquee,
         // The other region tools share one choice, so the source Spiral or
         // Stairs needed does not follow a person into Ramp.
         GridTool::Ramp | GridTool::Break | GridTool::Slab => {
@@ -229,13 +229,13 @@ pub(super) fn hover(ws: &mut EditorWorkspace, ptr: &GridPointer) {
     super::lasso::hover(ws, ptr);
     super::ramp_tool::hover(ws, cell);
     super::stairs_tool::hover(ws, cell);
-    if ws.grid.tool == GridTool::Extrude {
+    if ws.grid.tool == GridTool::Raise {
         super::extrude_tool::hover(ws, ptr);
     }
 }
 
 pub(super) fn press(ws: &mut EditorWorkspace, ptr: &GridPointer) {
-    if ws.grid.tool == GridTool::Extrude && super::extrude_tool::press(ws, ptr) {
+    if ws.grid.tool == GridTool::Raise && super::extrude_tool::press(ws, ptr) {
         return;
     }
     let Some((room, cell)) = cell_under(ws, &ptr.at_press()) else {
@@ -438,7 +438,7 @@ pub(super) fn release(ws: &mut EditorWorkspace, ptr: &GridPointer) {
 /// A click without a drag: one sector (or one brush disc) as the region, or
 /// a waypoint of a path.
 pub(super) fn click(ws: &mut EditorWorkspace, ptr: &GridPointer) {
-    if ws.grid.tool == GridTool::Extrude && super::extrude_tool::click(ws, ptr) {
+    if ws.grid.tool == GridTool::Raise && super::extrude_tool::click(ws, ptr) {
         return;
     }
     let Some((room, cell)) = cell_under(ws, ptr) else {
@@ -618,7 +618,7 @@ pub(super) fn begin_amount(
     cell: [i32; 2],
 ) -> Begin {
     match ws.grid.tool {
-        GridTool::Extrude => begin_raise(ws, ptr, room, cell),
+        GridTool::Raise => begin_raise(ws, ptr, room, cell),
         GridTool::Ramp => super::ramp_tool::begin(ws, ptr, room, cell),
         GridTool::Stairs => super::stairs_tool::begin(ws, ptr, room, cell),
         GridTool::Spiral => super::spiral_tool::begin(ws, ptr, room, cell),
@@ -743,7 +743,7 @@ pub(crate) fn pose_drag(ws: &mut EditorWorkspace, amount: i32) -> Result<(), Str
         .ok_or("no region: use region=x0,z0:x1,z1 first")?;
     let first = region.cells().next().unwrap_or([0, 0]);
     let (focus, drag, max_rise) = match ws.grid.tool {
-        GridTool::Extrude | GridTool::Ramp => {
+        GridTool::Raise | GridTool::Ramp => {
             let focus = region_focus(ws, &region)?;
             let (drag, max) = ws
                 .with_focused_world(&focus, |ws| verb_drag_over(ws, &region, first))
@@ -1059,7 +1059,7 @@ pub(super) fn toggle_mode(ws: &mut EditorWorkspace) {
         };
         return;
     }
-    if ws.grid.tool != GridTool::Extrude || ws.grid.verb.surface != ExtrudeSurface::Floor {
+    if ws.grid.tool != GridTool::Raise || ws.grid.verb.surface != ExtrudeSurface::Floor {
         return;
     }
     let mut live = match std::mem::take(&mut ws.grid.gesture) {
@@ -1147,7 +1147,7 @@ pub(crate) fn apply_typed(ws: &mut EditorWorkspace) {
             }
         };
         let drag = ws.with_focused_world(&focus, |ws| match ws.grid.tool {
-            GridTool::Extrude | GridTool::Ramp => verb_drag_over(ws, &region, first),
+            GridTool::Raise | GridTool::Ramp => verb_drag_over(ws, &region, first),
             GridTool::Stairs => super::stairs_tool::drag_for(ws, first).map(|d| (d, None)),
             _ => None,
         });

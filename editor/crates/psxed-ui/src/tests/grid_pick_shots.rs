@@ -120,7 +120,7 @@ fn pick_captures() {
         [10.5 * s, 2400.0, 8.0 * s],
         [10.5 * s, 1200.0, -s],
     );
-    rig.ws.set_grid_tool(GridTool::Select);
+    rig.ws.set_grid_tool(GridTool::Edit);
     settle(&mut rig);
     let lower = rig.persp_screen([10.5 * s, 600.0, -s]).unwrap();
     rig.move_to(lower);
@@ -142,7 +142,7 @@ fn pick_captures() {
         [11.0 * s, 6200.0, 7.0 * s],
         [11.0 * s, 0.0, 3.0 * s],
     );
-    rig.ws.set_grid_tool(GridTool::Select);
+    rig.ws.set_grid_tool(GridTool::Edit);
     settle(&mut rig);
     // A ceiling corner well away from every floor corner on screen, so
     // anything picked there is the ceiling's.
@@ -174,7 +174,7 @@ fn pick_captures() {
     let mut rig = WindowRig::new();
     rig.ws.apply_grid_pose("view=plan").unwrap();
     settle(&mut rig);
-    rig.ws.set_grid_tool(GridTool::Select);
+    rig.ws.set_grid_tool(GridTool::Edit);
     settle(&mut rig);
     rig.click(rig.cell(9, 1));
     rig.ws

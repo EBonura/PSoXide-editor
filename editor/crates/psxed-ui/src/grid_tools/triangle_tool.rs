@@ -223,18 +223,3 @@ pub(super) fn void_click(ws: &mut EditorWorkspace, ptr: &GridPointer) {
     };
     ws.grid_changed();
 }
-
-/// Hover of the Height tool with Alt held: the triangle a press would grab.
-pub(super) fn hover_triangle(ws: &mut EditorWorkspace, ptr: &GridPointer) -> bool {
-    if !ptr.alt() {
-        return false;
-    }
-    let Some((face, tri)) = triangle_under(ws, ptr) else {
-        return false;
-    };
-    ws.grid.hover = GridHover::Face {
-        face,
-        tri: Some(tri),
-    };
-    true
-}

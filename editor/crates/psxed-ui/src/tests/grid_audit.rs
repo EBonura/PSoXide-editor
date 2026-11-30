@@ -54,7 +54,7 @@ fn divided_plan() -> GridRig {
 #[test]
 fn a_divided_sector_is_selectable_one_half_cell_at_a_time_in_the_plan() {
     let mut rig = divided_plan();
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     let ne = rig.top_at(2.75 * S, 2.25 * S);
     rig.click(ne);
     let world = rig.world();
@@ -80,7 +80,12 @@ fn a_divided_sector_is_selectable_one_half_cell_at_a_time_in_the_plan() {
     assert!(faces.contains(&leaf_floor(8, 10)), "{}", describe(&rig));
     assert!(!faces.contains(&leaf_floor(10, 8)), "{}", describe(&rig));
     // A box over the sector takes all four.
-    rig.drag(rig.top_at(1.9 * S, 1.9 * S), rig.top_at(3.1 * S, 3.1 * S));
+    // (Shift+drag boxes in the Edit tool; a plain drag raises.)
+    rig.drag_with(
+        rig.top_at(1.9 * S, 1.9 * S),
+        rig.top_at(3.1 * S, 3.1 * S),
+        egui::Modifiers::SHIFT,
+    );
     let faces = rig.ws.grid.selection.faces(rig.world());
     assert!(faces.len() >= 4, "{}", describe(&rig));
 }
@@ -222,7 +227,7 @@ fn no_two_buttons_of_the_tab_and_tool_rows_share_a_label() {
 #[test]
 fn both_halves_of_the_split_view_select() {
     let mut rig = GridRig::split("audit-split-select", flat_project(6, 6, false));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(rig.cell_centre(2, 2));
     assert_eq!(rig.ws.grid.selection.len(), 1, "plan half");
     assert_eq!(rig.ws.grid.selection.primary().unwrap().cell(), [2, 2]);
@@ -237,7 +242,7 @@ fn both_halves_of_the_split_view_select() {
 fn delete_raise_and_a_range_reach_the_pieces_of_a_divided_sector() {
     // Delete takes the picked half cell's faces and nothing else.
     let mut rig = divided_plan();
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     let faces_before = psxed_project::grid::faces::all_faces(rig.world()).len();
     rig.click(rig.top_at(2.75 * S, 2.25 * S));
     rig.key(egui::Key::Delete);
@@ -282,7 +287,7 @@ fn delete_raise_and_a_range_reach_the_pieces_of_a_divided_sector() {
 #[test]
 fn raise_in_the_plan_lifts_a_half_cell_region() {
     let mut rig = divided_plan();
-    rig.tool(GridTool::Extrude);
+    rig.tool(GridTool::Raise);
     let from = rig.top_at(2.75 * S, 2.25 * S);
     // Pick the region (a click), then press on it and drag up.
     rig.click(from);

@@ -50,7 +50,8 @@ pub(in crate::grid_tools) fn handle(ws: &mut EditorWorkspace, ctx: &egui::Contex
         ws.status = "Move cancelled".to_string();
         return true;
     }
-    if press(ctx, egui::Key::M) {
+    // Plain M only: Shift+M is Merge.
+    if !ctx.input(|i| i.modifiers.shift) && press(ctx, egui::Key::M) {
         repeat_move::arm(ws);
         return true;
     }

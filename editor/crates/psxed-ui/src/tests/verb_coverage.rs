@@ -80,7 +80,10 @@ fn the_table_shows_bound_fallback_and_missing_per_kit() {
         VerbCoverageCell::Bound(A::VertLightAttack)
     );
     // Its mobility is the two dashes; it binds no roll of its own.
-    assert_eq!(cell(&rows, A::DashLeft), VerbCoverageCell::Bound(A::DashLeft));
+    assert_eq!(
+        cell(&rows, A::DashLeft),
+        VerbCoverageCell::Bound(A::DashLeft)
+    );
     assert_eq!(cell(&rows, A::Roll), VerbCoverageCell::Missing);
 
     // The default project's Aletha has no cannon: ranged and swap are "no kit".

@@ -146,7 +146,9 @@ pub(crate) fn draw_shown_by(
         .as_ref()
         .map(|visibility| visibility.source.clone())
         .unwrap_or_default();
-    let mut invert = shown_by.as_ref().is_some_and(|visibility| visibility.invert);
+    let mut invert = shown_by
+        .as_ref()
+        .is_some_and(|visibility| visibility.invert);
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.label("Shown by");
@@ -571,8 +573,7 @@ pub(crate) fn draw_world_settings(
     texture_options: &[(ResourceId, String)],
     nav_target: &mut Option<ResourceId>,
 ) -> bool {
-    let mut changed =
-        draw_world_message_and_physics(ui, physics, world_message, start_abilities);
+    let mut changed = draw_world_message_and_physics(ui, physics, world_message, start_abilities);
     changed |= draw_world_sky(ui, true, sky, texture_options, nav_target);
     changed
 }
@@ -4261,7 +4262,8 @@ pub(crate) fn draw_node_kind_editor(
                     });
                     changed |= drag_u16(ui, "Damage per hit", damage, 1, 1000);
                     changed |= drag_u16(ui, "Re-hit interval (ticks)", interval_ticks, 1, 600);
-                    changed |= drag_u16(ui, "Knockback past the face (0 = none)", knockback, 0, 4096);
+                    changed |=
+                        drag_u16(ui, "Knockback past the face (0 = none)", knockback, 0, 4096);
                     changed |= ui.checkbox(start_on, "On at level load").changed();
                 }
             }
@@ -5170,7 +5172,9 @@ mod sky_ux_tests {
         });
         assert!(text.contains("Shown by"), "{text}");
         assert!(!text.contains("while it is off"), "{text}");
-        let mut named = Some(psxed_project::grid::LogicVisibility::while_on("laser timer"));
+        let mut named = Some(psxed_project::grid::LogicVisibility::while_on(
+            "laser timer",
+        ));
         let text = render_text(|ui| {
             assert!(!draw_shown_by(ui, &mut named, "drawn"));
         });
@@ -5178,7 +5182,9 @@ mod sky_ux_tests {
         assert!(text.contains("while it is off"), "{text}");
         assert_eq!(
             named,
-            Some(psxed_project::grid::LogicVisibility::while_on("laser timer")),
+            Some(psxed_project::grid::LogicVisibility::while_on(
+                "laser timer"
+            )),
             "drawing alone changes nothing"
         );
     }

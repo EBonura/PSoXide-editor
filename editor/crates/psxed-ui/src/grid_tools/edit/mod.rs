@@ -151,11 +151,23 @@ impl EditorWorkspace {
             n => format!("{n} faces selected"),
         };
         ui.label(RichText::new(text).color(STUDIO_TEXT_WEAK).size(11.0));
+        // What a pick can be joined or split into, and the gizmo of a picked
+        // object.
+        self.draw_merge_buttons(ui);
+        let node_selected = self.selection.selected_node != NodeId::ROOT
+            || self
+                .selection
+                .selected_nodes
+                .iter()
+                .any(|n| *n != NodeId::ROOT);
+        if node_selected {
+            self.draw_transform_gizmo_toolbar_controls(ui);
+        }
         let armed = self.grid.edit.move_armed;
         if ui
             .add_enabled(
                 repeat_move::can_move(self),
-                egui::SelectableLabel::new(armed, "Move"),
+                egui::SelectableLabel::new(armed, "Move cells"),
             )
             .on_hover_text("M: then drag anywhere to carry the selection sideways in whole sectors. A plain drag only raises or lowers.")
             .clicked()
@@ -168,20 +180,27 @@ impl EditorWorkspace {
         }
         ui.separator();
         ui.label(RichText::new("Raise by").color(STUDIO_TEXT_WEAK).size(11.0));
-        ui.add(
-            egui::DragValue::new(&mut self.grid.edit.offset_clicks)
-                .speed(0.05)
-                .suffix(" clicks")
-                .max_decimals(2),
-        )
-        .on_hover_text("An exact amount for the selection, in 256-unit clicks (negative lowers). Typing a number while you drag does the same.");
-        if ui
+        let field = ui
+            .add(
+                egui::DragValue::new(&mut self.grid.edit.offset_clicks)
+                    .speed(0.05)
+                    .suffix(" clicks")
+                    .max_decimals(2),
+            )
+            .on_hover_text("An exact amount for the selection, in 256-unit clicks (negative lowers): type it and press Enter, or press Apply. Typing a number while you drag does the same.");
+        // Enter in the field applies it, as Apply does.
+        let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if entered && count == 0 {
+            self.status = "Raise by: select a floor, a ceiling or a wall first".to_string();
+        }
+        let apply = ui
             .add_enabled(count > 0, egui::Button::new("Apply"))
             .on_hover_text(
                 "Raise or lower the selection by this amount (walls slide, keeping their height)",
             )
-            .clicked()
-        {
+            .on_disabled_hover_text("Select a floor, a ceiling or a wall first")
+            .clicked();
+        if apply || (entered && count > 0) {
             let units = snap_to(
                 (self.grid.edit.offset_clicks * CLICK_UNITS as f32).round() as i32,
                 FINE_UNITS,
@@ -235,10 +254,27 @@ fn pointer_amount(ws: &EditorWorkspace, drag: &Drag, ptr: &GridPointer) -> Optio
             Some((travel / scale.sector_editor_units() as f32).round() as i32)
         }
         (Axis::Horizontal(n), GridView::Persp(rect)) => {
-            let (origin, dir) = ws.grid_ray(rect, ptr.pos)?;
-            let hit = view::ray_plane_y(origin, dir, drag.grab[1])?;
-            let travel = (hit[0] - drag.grab[0]) * n[0] + (hit[2] - drag.grab[2]) * n[1];
-            Some((travel / scale.sector_editor_units() as f32).round() as i32)
+            // Measured on the screen: how far the pointer has gone along the
+            // direction the wall's normal has there, in the length a sector
+            // has there. Casting the pointer onto the floor instead throws
+            // the wall sectors away for a small movement whenever the camera
+            // is low or the drag goes towards the horizon.
+            let sector = scale.sector_editor_units() as f32;
+            let camera = ws.viewport_3d_camera();
+            let (from, _) = view::project_point(camera, rect, drag.grab)?;
+            let ahead = [
+                drag.grab[0] + n[0] * sector,
+                drag.grab[1],
+                drag.grab[2] + n[1] * sector,
+            ];
+            let (to, _) = view::project_point(camera, rect, ahead)?;
+            let along = to - from;
+            let length_sq = along.length_sq();
+            if length_sq < 1.0 {
+                // The normal points at the camera: a drag cannot follow it.
+                return Some(0);
+            }
+            Some(((ptr.pos - drag.press).dot(along) / length_sq).round() as i32)
         }
     }
 }
@@ -306,9 +342,14 @@ fn set_hover(ws: &mut EditorWorkspace, ptr: &GridPointer, hit: &Hit) {
         _ => None,
     };
     let world = ws.project.active_scene().world.grid();
-    ws.grid.hover = match world.and_then(|w| hit.target.highlight(w)) {
-        Some(element) => GridHover::Elements(vec![element]),
-        None => GridHover::None,
+    // A band of a banded wall, or a triangle of a split floor, lights up as
+    // the piece a click would pick.
+    ws.grid.hover = match pick_select::finer_pick(ws, ptr, hit) {
+        Some(pieces) => GridHover::Elements(pieces),
+        None => match world.and_then(|w| hit.target.highlight(w)) {
+            Some(element) => GridHover::Elements(vec![element]),
+            None => GridHover::None,
+        },
     };
     ws.grid.edit.hint = hint_for(ws, ptr, hit);
 }
@@ -346,6 +387,15 @@ fn hint_for(ws: &EditorWorkspace, ptr: &GridPointer, hit: &Hit) -> String {
     format!("Drag: {label}{scope}{note} | Click: select | Shift+drag: box{backside} | Alt: fine")
 }
 
+/// Whether the pointer is on a triangle that is selected.
+fn on_selected_triangle(ws: &EditorWorkspace, press: &GridPointer) -> bool {
+    triangle_tool::triangle_under(ws, press).is_some_and(|(face, tri)| {
+        ws.grid
+            .selection
+            .contains(&GridElement::Triangle { face, tri })
+    })
+}
+
 /// A press that starts a drag (egui calls it once the pointer has moved).
 pub(super) fn press(ws: &mut EditorWorkspace, ptr: &GridPointer) {
     ws.grid.edit.drag = None;
@@ -353,6 +403,11 @@ pub(super) fn press(ws: &mut EditorWorkspace, ptr: &GridPointer) {
     let press = ptr.at_press();
     // The Move command, then everything else.
     if repeat_move::press_move(ws, &press) {
+        return;
+    }
+    // A press on a picked triangle lifts that triangle alone, cracking the
+    // surface along its diagonal.
+    if !ptr.shift() && on_selected_triangle(ws, &press) && triangle_tool::begin_drag(ws, ptr) {
         return;
     }
     if ptr.shift() {
@@ -479,6 +534,10 @@ pub(super) fn drag(ws: &mut EditorWorkspace, ptr: &GridPointer) {
             *current = ptr.pos;
             return;
         }
+        Gesture::Height(_) => {
+            height_tool::drag(ws, ptr);
+            return;
+        }
         Gesture::Edit => {}
         _ => return,
     }
@@ -579,7 +638,7 @@ pub(super) fn release(ws: &mut EditorWorkspace, ptr: &GridPointer) {
         return;
     }
     match ws.grid.gesture.clone() {
-        Gesture::Marquee { .. } => select_tool::release(ws, ptr),
+        Gesture::Marquee { .. } | Gesture::Height(_) => select_tool::release(ws, ptr),
         Gesture::Edit => finish(ws),
         _ => {}
     }

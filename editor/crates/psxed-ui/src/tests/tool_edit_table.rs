@@ -181,10 +181,9 @@ fn r_edge_tilts(v: View) -> Result<(), String> {
     need(a != [0; 4] || b != [0; 4], || {
         format!("edge drag changed nothing: {}", rig.ws.status)
     })?;
-    need(
-        a.contains(&0) || b.contains(&0),
-        || format!("a tilt leaves corners: {a:?} {b:?}"),
-    )
+    need(a.contains(&0) || b.contains(&0), || {
+        format!("a tilt leaves corners: {a:?} {b:?}")
+    })
 }
 
 fn mid(a: Pos2, b: Pos2) -> Pos2 {
@@ -282,11 +281,16 @@ fn r_repeat(v: View) -> Result<(), String> {
 fn r_raise_by_apply(v: View) -> Result<(), String> {
     let mut rig = erig(v);
     v.click_cell(&mut rig, [2, 2]);
+    // Enter in the field applies the amount, and Apply applies it again.
     set_field(&mut rig, "Raise by", "2");
-    need(option_click(&mut rig, "Apply"), || "no Apply".into())?;
     let h = corners(&rig, [2, 2]).ok_or("no floor")?;
     need(h == [512; 4], || {
-        format!("raise by 2: {h:?} {}", rig.ws.status)
+        format!("raise by 2 and Enter: {h:?} {}", rig.ws.status)
+    })?;
+    need(option_click(&mut rig, "Apply"), || "no Apply".into())?;
+    let h = corners(&rig, [2, 2]).ok_or("no floor")?;
+    need(h == [1024; 4], || {
+        format!("Apply again: {h:?} {}", rig.ws.status)
     })
 }
 
@@ -432,9 +436,6 @@ fn r_wall_foot_stretch(v: View) -> Result<(), String> {
 }
 
 // -- objects --
-
-
-
 
 // -- the right-click menu and Play from here --
 

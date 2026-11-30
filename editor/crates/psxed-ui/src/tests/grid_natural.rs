@@ -88,13 +88,19 @@ fn a_plain_click_in_split_still_flips_the_diagonal() {
 }
 
 #[test]
-fn alt_drag_in_height_moves_one_triangle_and_shows_a_diagonal_wall() {
+fn a_drag_on_a_picked_triangle_moves_it_alone_and_shows_a_diagonal_wall() {
     let mut rig = GridRig::top("natural-tri-top", hall());
     let original = rig.ws.project.clone();
     let faces_before = all_faces(rig.world()).len();
-    rig.tool(GridTool::Height);
+    rig.tool(GridTool::Edit);
     let from = in_tri_b(&rig, [3, 3]);
-    rig.drag_hold(from, from - Vec2::new(0.0, 2.0 * CLICK_PX), ALT);
+    // Alt+click picks the triangle; a drag then lifts it alone.
+    rig.click_with(from, ALT);
+    rig.drag_hold(
+        from,
+        from - Vec2::new(0.0, 2.0 * CLICK_PX),
+        egui::Modifiers::NONE,
+    );
     let f = floor_of(&rig, [3, 3]);
     assert_eq!(f.split, GridSplit::NwSe);
     // Triangle B is corners 0, 2, 3; the fourth corner stays.
@@ -107,7 +113,7 @@ fn alt_drag_in_height_moves_one_triangle_and_shows_a_diagonal_wall() {
         .any(|w| w.edge.is_diagonal());
     assert!(diag, "a diagonal wall between the halves");
     assert!(rig.ws.status.contains("Triangle B"), "{}", rig.ws.status);
-    rig.release(from - Vec2::new(0.0, 2.0 * CLICK_PX), ALT);
+    rig.release(from - Vec2::new(0.0, 2.0 * CLICK_PX), egui::Modifiers::NONE);
     assert!(matches!(rig.ws.grid.gesture, Gesture::Idle));
     // One undo step covers the split and the move.
     rig.ws.do_undo();
@@ -118,14 +124,16 @@ fn alt_drag_in_height_moves_one_triangle_and_shows_a_diagonal_wall() {
 fn escape_and_a_zero_drag_put_a_triangle_drag_back_exactly() {
     let mut rig = GridRig::top("natural-tri-cancel", hall());
     let original = rig.ws.project.clone();
-    rig.tool(GridTool::Height);
+    rig.tool(GridTool::Edit);
     let from = in_tri_a(&rig, [2, 5]);
-    rig.drag_hold(from, from - Vec2::new(0.0, CLICK_PX), ALT);
+    // Alt+click picks the triangle; a drag then lifts it alone.
+    rig.click_with(from, ALT);
+    rig.drag_hold(from, from - Vec2::new(0.0, CLICK_PX), egui::Modifiers::NONE);
     assert_ne!(rig.ws.project, original);
     // Back to where it began: the surface is not split-level any more.
-    rig.move_to(from, ALT);
+    rig.move_to(from, egui::Modifiers::NONE);
     assert_eq!(rig.ws.project, original, "{}", rig.ws.status);
-    rig.move_to(from - Vec2::new(0.0, CLICK_PX), ALT);
+    rig.move_to(from - Vec2::new(0.0, CLICK_PX), egui::Modifiers::NONE);
     assert_ne!(rig.ws.project, original);
     rig.key(egui::Key::Escape);
     assert_eq!(rig.ws.project, original);
@@ -135,14 +143,13 @@ fn escape_and_a_zero_drag_put_a_triangle_drag_back_exactly() {
 #[test]
 fn shift_is_the_fine_step_inside_a_triangle_drag() {
     let mut rig = GridRig::top("natural-tri-fine", hall());
-    rig.tool(GridTool::Height);
+    rig.tool(GridTool::Edit);
     let from = in_tri_b(&rig, [1, 1]);
-    rig.drag_hold(from, from - Vec2::new(0.0, 1.0), ALT);
-    let fine = egui::Modifiers {
-        alt: true,
-        shift: true,
-        ..egui::Modifiers::NONE
-    };
+    // Alt+click picks the triangle; a drag then lifts it alone.
+    rig.click_with(from, ALT);
+    // Far enough for the press to count as a drag before Shift goes down.
+    rig.drag_hold(from, from - Vec2::new(0.0, 8.0), egui::Modifiers::NONE);
+    let fine = egui::Modifiers::SHIFT;
     // A click is 18 px, so 9 px is half a click: 128 units on the fine step.
     rig.move_to(from - Vec2::new(0.0, 9.0), fine);
     let heights = floor_of(&rig, [1, 1]).heights_b.unwrap();
@@ -150,13 +157,15 @@ fn shift_is_the_fine_step_inside_a_triangle_drag() {
 }
 
 #[test]
-fn alt_drag_works_in_the_3d_view_too() {
+fn a_picked_triangle_drags_in_the_3d_view_too() {
     let mut rig = GridRig::persp("natural-tri-3d", hall());
     let original = rig.ws.project.clone();
-    rig.tool(GridTool::Height);
+    rig.tool(GridTool::Edit);
     let at = |rig: &GridRig, x: f32, z: f32| rig.screen_of([x * S, 0.0, z * S]);
     let from = at(&rig, 3.25, 3.75);
-    rig.drag_hold(from, from - Vec2::new(0.0, 60.0), ALT);
+    // Alt+click picks the triangle; a drag then lifts it alone.
+    rig.click_with(from, ALT);
+    rig.drag_hold(from, from - Vec2::new(0.0, 60.0), egui::Modifiers::NONE);
     let f = floor_of(&rig, [3, 3]);
     let b = f.heights_b.unwrap_or_else(|| panic!("{}", rig.ws.status));
     assert_eq!(f.heights, [0; 4]);
@@ -172,7 +181,7 @@ fn the_triangle_drag_pose_puts_one_in_flight() {
     let mut rig = GridRig::top("natural-tri-pose", hall());
     rig.ws.apply_grid_pose("triangle-drag=2,2,1,1").unwrap();
     assert!(matches!(rig.ws.grid.gesture, Gesture::Height(_)));
-    assert_eq!(rig.ws.grid.tool, GridTool::Height);
+    assert_eq!(rig.ws.grid.tool, GridTool::Edit);
     assert_eq!(floor_of(&rig, [2, 2]).heights_b, Some([256, 0, 256, 256]));
     let _ = FaceRef::floor(0, [2, 2]);
 }
@@ -192,7 +201,7 @@ fn the_lasso_closes_into_the_polygon_sectors_and_shift_snaps_to_45_degrees() {
     use crate::grid_tools::verb_state::RegionSource;
     use psxed_project::grid::edit::outline::polygon_cells;
     let mut rig = GridRig::top("natural-lasso", hall());
-    rig.tool(GridTool::Extrude);
+    rig.tool(GridTool::Raise);
     rig.ws.grid.verb.source = RegionSource::Lasso;
     let at = |rig: &GridRig, x: f32, z: f32| rig.top_at(x * S, z * S);
     rig.click(at(&rig, 1.0, 1.0));
@@ -230,7 +239,7 @@ fn the_lasso_closes_into_the_polygon_sectors_and_shift_snaps_to_45_degrees() {
 fn escape_drops_a_lasso_in_progress_before_the_region() {
     use crate::grid_tools::verb_state::RegionSource;
     let mut rig = GridRig::top("natural-lasso-esc", hall());
-    rig.tool(GridTool::Extrude);
+    rig.tool(GridTool::Raise);
     rig.ws.grid.verb.source = RegionSource::Lasso;
     rig.click(rig.cell_centre(1, 1));
     rig.click(rig.cell_centre(4, 1));
@@ -257,7 +266,7 @@ fn the_lasso_pose_draws_a_half_made_shape() {
 #[test]
 fn cut_corners_cracks_the_convex_corners_of_the_region_in_one_undo_step() {
     let mut rig = GridRig::top("natural-cut-corners", hall());
-    rig.tool(GridTool::Extrude);
+    rig.tool(GridTool::Raise);
     rig.drag(rig.cell_centre(2, 2), rig.cell_centre(4, 4));
     let from = rig.cell_centre(3, 3);
     rig.drag(from, from - Vec2::new(0.0, 2.0 * CLICK_PX));
@@ -522,7 +531,7 @@ fn the_help_page_names_the_natural_terrain_keys() {
         "Shift+X",
         "Tab",
         "Diagonal: Shift+click",
-        "Alt+drag a floor or ceiling face",
+        "Alt+click any floor",
         "Brush, Path, Lasso",
         "Cut corners",
         "X Break",

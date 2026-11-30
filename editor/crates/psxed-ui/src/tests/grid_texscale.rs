@@ -81,7 +81,7 @@ fn the_brackets_belong_to_paint_only_while_paint_is_active() {
     rig.key(egui::Key::CloseBracket);
     assert_eq!(rig.ws.grid.paint.orient.zoom, 1);
     // In Select the brackets keep nudging the selection's height.
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.key(egui::Key::CloseBracket);
     assert_eq!(rig.ws.grid.paint.orient.zoom, 1, "Select leaves the brush");
 }
@@ -359,7 +359,7 @@ fn selecting(label: &str, pose: &str) -> EditorWorkspace {
 
 #[test]
 fn the_tiling_scale_row_scales_every_selected_face_in_one_undo_step() {
-    let mut ws = selecting("texscale-select", "tool=select;select=floors:1,1:3,1");
+    let mut ws = selecting("texscale-select", "tool=edit;select=floors:1,1:3,1");
     for label in ["0.25x", "0.5x", "1x", "2x", "4x"] {
         let drawn = text_of(&draw_editor(&mut ws, &full_context(), true));
         assert!(
@@ -389,7 +389,7 @@ fn the_tiling_scale_row_scales_every_selected_face_in_one_undo_step() {
 #[test]
 fn the_current_scale_of_a_face_is_marked_in_the_row() {
     // Reading it back: the face is at 2x, so the picker says so.
-    let mut ws = selecting("texscale-mark", "tool=select;select=floors:2,2:2,2");
+    let mut ws = selecting("texscale-mark", "tool=edit;select=floors:2,2:2,2");
     click_label(&mut ws, "2x", None);
     let uv = psxed_project::grid::edit::uv_of(
         ws.project.active_scene().world.grid().unwrap(),
@@ -398,45 +398,6 @@ fn the_current_scale_of_a_face_is_marked_in_the_row() {
     )
     .unwrap();
     assert_eq!(uv.zoom_q8(), Some(512));
-}
-
-#[test]
-fn minus_and_equals_step_the_selected_faces_and_stop_at_the_ends() {
-    let mut ws = selecting("texscale-keys", "tool=select;select=floors:1,1:2,1");
-    let ctx = full_context();
-    let press = |ws: &mut EditorWorkspace, key: egui::Key| {
-        draw_with_events(
-            ws,
-            &ctx,
-            vec![
-                egui::Event::Key {
-                    key,
-                    physical_key: Some(key),
-                    pressed: true,
-                    repeat: false,
-                    modifiers: egui::Modifiers::NONE,
-                },
-                egui::Event::Key {
-                    key,
-                    physical_key: Some(key),
-                    pressed: false,
-                    repeat: false,
-                    modifiers: egui::Modifiers::NONE,
-                },
-            ],
-        );
-    };
-    press(&mut ws, egui::Key::Equals);
-    assert_eq!(scale_of(&ws, [1, 1]), [512, 512]);
-    assert_eq!(scale_of(&ws, [2, 1]), [512, 512]);
-    press(&mut ws, egui::Key::Equals);
-    press(&mut ws, egui::Key::Equals);
-    assert_eq!(scale_of(&ws, [1, 1]), [1024, 1024], "4x is the top");
-    press(&mut ws, egui::Key::Minus);
-    assert_eq!(scale_of(&ws, [1, 1]), [512, 512]);
-    // Each key press is its own undo step.
-    ws.do_undo();
-    assert_eq!(scale_of(&ws, [1, 1]), [1024, 1024]);
 }
 
 // ---------------------------------------------------------------------
@@ -494,7 +455,7 @@ fn a_new_workspace_world_is_64() {
 
 #[test]
 fn the_inspector_counts_tiles_at_the_worlds_density() {
-    let mut ws = selecting("texscale-report", "tool=select;select=floors:2,2:2,2");
+    let mut ws = selecting("texscale-report", "tool=edit;select=floors:2,2:2,2");
     let said = |ws: &mut EditorWorkspace| {
         text_of(&draw_editor(ws, &full_context(), true))
             .into_iter()
@@ -507,7 +468,7 @@ fn the_inspector_counts_tiles_at_the_worlds_density() {
     click_label(&mut ws, "2x", None);
     assert!(said(&mut ws).contains("effective: 0.5 x 0.5 tiles on this face"));
     // A world made before the setting: half a tile per sector at 1x.
-    let mut old = selecting("texscale-report-old", "tool=select;select=floors:2,2:2,2");
+    let mut old = selecting("texscale-report-old", "tool=edit;select=floors:2,2:2,2");
     old.project
         .active_scene_mut()
         .world

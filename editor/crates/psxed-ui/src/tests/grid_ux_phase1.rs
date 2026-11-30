@@ -4,18 +4,18 @@ use super::grid_rig::*;
 use crate::grid_tools::GridTool;
 
 const TOOLS: [GridTool; 6] = [
-    GridTool::Height,
+    GridTool::Edit,
     GridTool::Paint,
     GridTool::Floor,
     GridTool::Wall,
-    GridTool::Extrude,
-    GridTool::Select,
+    GridTool::Raise,
+    GridTool::Edit,
 ];
 
 #[test]
 fn the_selection_survives_every_tool_switch() {
     let mut rig = GridRig::top("ux-select-survives", flat_project(4, 4, false));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(rig.cell_centre(1, 1));
     let picked = rig.ws.grid.selection.len();
     assert_eq!(picked, 1);
@@ -129,7 +129,7 @@ fn the_rooms_plus_makes_a_walled_room_beside_the_current_one_at_its_floor() {
 #[test]
 fn a_height_press_on_empty_space_boxes_and_one_on_nothing_movable_says_why() {
     let mut rig = GridRig::top("ux-height-box", flat_project(4, 4, false));
-    rig.tool(GridTool::Height);
+    rig.tool(GridTool::Edit);
     // Off the room: a box selection, not a dead press.
     let off = rig.cell_centre(-1, -1);
     rig.drag_hold(off, rig.cell_centre(-1, 0), egui::Modifiers::NONE);
@@ -147,32 +147,6 @@ fn a_height_press_on_empty_space_boxes_and_one_on_nothing_movable_says_why() {
         crate::grid_tools::Gesture::Idle
     ));
     assert!(rig.ws.status.contains("Cancelled"));
-}
-
-#[test]
-fn dragging_a_floor_face_in_height_leaves_a_flat_platform() {
-    let mut project = flat_project(3, 3, false);
-    // A sloped floor under the pointer: one corner already higher.
-    {
-        let room = &mut project.active_scene_mut().world.grid_mut().unwrap().rooms[0];
-        let floor = room
-            .sector_mut(1, 1)
-            .and_then(|s| s.ground_floor_mut())
-            .unwrap();
-        floor.heights = [0, 0, 256, 0];
-    }
-    let mut rig = GridRig::top("ux-flat-face", project);
-    rig.tool(GridTool::Height);
-    let centre = rig.cell_centre(1, 1);
-    rig.drag(
-        centre,
-        centre + egui::Vec2::new(0.0, -2.0 * crate::grid_tools::view::TOP_PIXELS_PER_CLICK),
-    );
-    let heights = floor_heights(rig.world(), 0, [1, 1]).unwrap();
-    assert!(
-        heights.iter().all(|h| *h == heights[0]) && heights[0] > 256,
-        "not a flat platform: {heights:?}"
-    );
 }
 
 #[test]
@@ -200,7 +174,7 @@ fn the_far_view_preset_sets_the_citadel_values_and_leaves_the_rest() {
 fn edit_delete_selection_deletes_picked_faces_and_a_chosen_room() {
     let mut rig = GridRig::top("ux-delete-selection", flat_project(4, 4, false));
     rig.ws.grid_add_room();
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(rig.cell_centre(1, 1));
     assert!(rig.ws.grid_selection_deletable());
     let before = rig.world().rooms[0].sector_count();

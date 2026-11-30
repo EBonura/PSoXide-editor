@@ -31,7 +31,7 @@ fn room() -> ProjectDocument {
 
 fn rig() -> GridRig {
     let mut rig = GridRig::persp("extrude", room());
-    rig.tool(GridTool::Extrude);
+    rig.tool(GridTool::Raise);
     rig
 }
 
@@ -63,10 +63,10 @@ fn push(rig: &mut GridRig, y: f32, sectors: f32, hold: bool) -> (Pos2, Pos2) {
 }
 
 #[test]
-fn the_tool_is_called_extrude_and_keeps_raises_key() {
-    assert_eq!(GridTool::Extrude.label(), "Extrude");
-    assert_eq!(GridTool::Extrude.key(), egui::Key::U);
-    assert!(GridTool::ALL.iter().all(|t| t.label() != "Raise"));
+fn the_tool_is_called_raise_and_keeps_its_key() {
+    assert_eq!(GridTool::Raise.label(), "Raise");
+    assert_eq!(GridTool::Raise.key(), egui::Key::U);
+    assert!(GridTool::ALL.iter().all(|t| t.label() != "Extrude"));
 }
 
 #[test]
@@ -229,7 +229,7 @@ fn another_room_in_the_way_is_said_and_nothing_changes() {
         world.rooms.push(annex);
     }
     let mut rig = GridRig::persp("extrude-blocked", project);
-    rig.tool(GridTool::Extrude);
+    rig.tool(GridTool::Raise);
     let original = rig.ws.project.clone();
     rig.click(rig.screen_of(wall_point(500.0)));
     crate::grid_tools::extrude_tool::step(&mut rig.ws, 1);
@@ -240,7 +240,7 @@ fn another_room_in_the_way_is_said_and_nothing_changes() {
 #[test]
 fn a_ceiling_region_drags_up_and_leaves_the_floor_alone() {
     let mut rig = GridRig::top("extrude-ceiling", room());
-    rig.tool(GridTool::Extrude);
+    rig.tool(GridTool::Raise);
     // A ceiling region (picked in the 3D view) carries on being dragged in
     // the plan.
     let region = psxed_project::grid::edit::Region::from_rect(
@@ -268,7 +268,7 @@ fn a_ceiling_region_drags_up_and_leaves_the_floor_alone() {
 #[test]
 fn a_new_pick_in_the_plan_is_a_floor_pick() {
     let mut rig = GridRig::top("extrude-plan-floor", room());
-    rig.tool(GridTool::Extrude);
+    rig.tool(GridTool::Raise);
     rig.ws.grid.verb.surface = ExtrudeSurface::Ceiling;
     rig.ws.grid.verb.region = Some(psxed_project::grid::edit::Region::from_rect(
         0,
@@ -330,7 +330,7 @@ fn pressing_on_a_ceiling_in_3d_switches_the_tool_to_ceilings_and_a_floor_back() 
 #[test]
 fn a_floor_still_extrudes_as_raise_always_did() {
     let mut rig = GridRig::top("extrude-floor", room());
-    rig.tool(GridTool::Extrude);
+    rig.tool(GridTool::Raise);
     rig.drag(rig.cell_centre(2, 2), rig.cell_centre(3, 3));
     let from = rig.cell_centre(2, 2);
     rig.drag(

@@ -36,7 +36,7 @@ fn backlog_captures() {
     settle(&mut rig);
     rig.capture(&dir.join(format!("cells-{label}.png")));
     let mut rig = self::rig();
-    rig.ws.apply_grid_pose("view=3d;tool=select").unwrap();
+    rig.ws.apply_grid_pose("view=3d;tool=edit").unwrap();
     let cell = {
         let (key, _) = rig.world().rooms[HALL].leaves().next().unwrap();
         key.sector_range().0
@@ -142,7 +142,7 @@ fn backlog_captures() {
         [11.5 * s, high, 11.0 * s],
         [11.5 * s, 0.0, 2.0 * s],
     );
-    rig.ws.set_grid_tool(GridTool::Select);
+    rig.ws.set_grid_tool(GridTool::Edit);
     settle(&mut rig);
     let hidden = rig.persp_screen(over(&rig, [11, 1], 0)).unwrap();
     let top = rig.persp_screen(over(&rig, [11, 4], 2560)).unwrap();
@@ -167,7 +167,7 @@ fn backlog_captures() {
 
     // 5. The Keys page, and the status bar under the Select tool.
     let mut rig = self::rig();
-    rig.ws.apply_grid_pose("view=3d;tool=select").unwrap();
+    rig.ws.apply_grid_pose("view=3d;tool=edit").unwrap();
     settle(&mut rig);
     rig.capture(&dir.join(format!("hints-{label}.png")));
     rig.ws.grid.help_open = true;

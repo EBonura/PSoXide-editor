@@ -13,8 +13,8 @@ use crate::workspace::tools2d::{ToolFrame2d, ViewportTool2d};
 use crate::workspace::tools3d::{SelectTool, ToolFrame3d, ViewportTool3d};
 
 use super::{
-    bands_tool, build, cells_tool, clipboard_tool, dup_tool, edit, face_tools, height_tool,
-    mesh_tool, place_tool, plane_tool, rect_tool, select_tool, triangle_tool, verb_tool, wall_tool,
+    bands_tool, build, cells_tool, clipboard_tool, dup_tool, edit, face_tools, mesh_tool,
+    place_tool, plane_tool, rect_tool, verb_tool, wall_tool,
 };
 
 /// A pointer event.
@@ -100,7 +100,7 @@ fn dispatch_inner(ws: &mut EditorWorkspace, ev: Ev, mut ptr: GridPointer) {
             ws.grid.tool,
             GridTool::Floor
                 | GridTool::Ceiling
-                | GridTool::Extrude
+                | GridTool::Raise
                 | GridTool::Ramp
                 | GridTool::Stairs
                 | GridTool::Spiral
@@ -149,12 +149,6 @@ fn dispatch_inner(ws: &mut EditorWorkspace, ev: Ev, mut ptr: GridPointer) {
             Ev::Click => build::click(ws, &ptr),
         },
 
-        (GridTool::Select, Ev::Hover) => select_tool::hover(ws, &ptr),
-        (GridTool::Select, Ev::Press) => select_tool::press(ws, &ptr),
-        (GridTool::Select, Ev::Drag) => select_tool::drag(ws, &ptr),
-        (GridTool::Select, Ev::Release) => select_tool::release(ws, &ptr),
-        (GridTool::Select, Ev::Click) => select_tool::click(ws, &ptr),
-
         (GridTool::Floor | GridTool::Ceiling, Ev::Hover) => {
             rect_tool::hover(ws, &ptr, surface_of(ws.grid.tool))
         }
@@ -172,21 +166,6 @@ fn dispatch_inner(ws: &mut EditorWorkspace, ev: Ev, mut ptr: GridPointer) {
         (GridTool::Wall, Ev::Drag) => wall_tool::drag(ws, &ptr),
         (GridTool::Wall, Ev::Release) => wall_tool::release(ws),
         (GridTool::Wall, Ev::Click) => wall_tool::click(ws, &ptr),
-
-        (GridTool::Height, Ev::Hover) => {
-            if !triangle_tool::hover_triangle(ws, &ptr) {
-                ws.grid.hover = match height_tool::element_at(ws, &ptr) {
-                    Some(element) => GridHover::Elements(vec![element]),
-                    None => GridHover::None,
-                };
-            }
-        }
-        (GridTool::Height, Ev::Press) => height_tool::press(ws, &ptr),
-        // A press on empty space starts a box selection, which Select's drag
-        // and release finish (they carry a height drag too).
-        (GridTool::Height, Ev::Drag) => select_tool::drag(ws, &ptr),
-        (GridTool::Height, Ev::Release) => select_tool::release(ws, &ptr),
-        (GridTool::Height, Ev::Click) => select_tool::click(ws, &ptr),
 
         (GridTool::Mesh, Ev::Hover) => mesh_tool::hover(ws, &ptr),
         (GridTool::Mesh, Ev::Press) => mesh_tool::press(ws, &ptr),
@@ -228,7 +207,7 @@ fn dispatch_inner(ws: &mut EditorWorkspace, ev: Ev, mut ptr: GridPointer) {
         }
 
         (
-            GridTool::Extrude
+            GridTool::Raise
             | GridTool::Ramp
             | GridTool::Stairs
             | GridTool::Spiral
@@ -237,7 +216,7 @@ fn dispatch_inner(ws: &mut EditorWorkspace, ev: Ev, mut ptr: GridPointer) {
             Ev::Hover,
         ) => verb_tool::hover(ws, &ptr),
         (
-            GridTool::Extrude
+            GridTool::Raise
             | GridTool::Ramp
             | GridTool::Stairs
             | GridTool::Spiral
@@ -246,7 +225,7 @@ fn dispatch_inner(ws: &mut EditorWorkspace, ev: Ev, mut ptr: GridPointer) {
             Ev::Press,
         ) => verb_tool::press(ws, &ptr),
         (
-            GridTool::Extrude
+            GridTool::Raise
             | GridTool::Ramp
             | GridTool::Stairs
             | GridTool::Spiral
@@ -255,7 +234,7 @@ fn dispatch_inner(ws: &mut EditorWorkspace, ev: Ev, mut ptr: GridPointer) {
             Ev::Drag,
         ) => verb_tool::drag(ws, &ptr),
         (
-            GridTool::Extrude
+            GridTool::Raise
             | GridTool::Ramp
             | GridTool::Stairs
             | GridTool::Spiral
@@ -264,7 +243,7 @@ fn dispatch_inner(ws: &mut EditorWorkspace, ev: Ev, mut ptr: GridPointer) {
             Ev::Release,
         ) => verb_tool::release(ws, &ptr),
         (
-            GridTool::Extrude
+            GridTool::Raise
             | GridTool::Ramp
             | GridTool::Stairs
             | GridTool::Spiral
@@ -344,10 +323,7 @@ impl ViewportTool2d for GridTool2d {
         let Some(pos) = f.press_origin.or(f.pointer_interact) else {
             return;
         };
-        if matches!(ws.grid.tool, GridTool::Select | GridTool::Edit)
-            && ws.grid.paste.is_none()
-            && ws.grid.grab.is_none()
-        {
+        if ws.grid.tool == GridTool::Edit && ws.grid.paste.is_none() && ws.grid.grab.is_none() {
             let world = f.transform.screen_to_world(pos);
             let on_selected_node = f
                 .hits
@@ -395,7 +371,7 @@ impl ViewportTool2d for GridTool2d {
         };
         let world = f.transform.screen_to_world(pos);
         let node_under = f.hits.iter().any(|h| h.contains(world));
-        if matches!(ws.grid.tool, GridTool::Select | GridTool::Edit)
+        if ws.grid.tool == GridTool::Edit
             && ws.grid.paste.is_none()
             && ws.grid.grab.is_none()
             && node_under
@@ -436,7 +412,7 @@ impl GridTool3d {
     }
 
     fn node_target(ws: &EditorWorkspace, f: &ToolFrame3d) -> bool {
-        matches!(ws.grid.tool, GridTool::Select | GridTool::Edit)
+        ws.grid.tool == GridTool::Edit
             && ws.grid.paste.is_none()
             && ws.grid.grab.is_none()
             && matches!(

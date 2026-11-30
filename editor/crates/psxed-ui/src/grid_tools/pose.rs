@@ -8,7 +8,7 @@
 //!
 //! Commands (cells are world sectors, `x,z`):
 //!
-//! * `tool=select|floor|ceiling|wall|height|paint|split|place|bands|raise|ramp|stairs|spiral|break|cells|slab` (or `upper floor`)
+//! * `tool=edit|floor|ceiling|wall|paint|split|place|bands|raise|ramp|stairs|spiral|break|cells|slab` (or `upper floor`)
 //!   (the tool labels, any case)
 //! * `room=N` the active room; `hide=N` hides room N
 //! * `level=N` puts the storey cursor on storey `N` of the derived list
@@ -112,9 +112,6 @@ fn parse_tool(name: &str) -> Result<GridTool, String> {
     // The Upper floor tool was called Slab and the pose still takes that.
     let name = if name.eq_ignore_ascii_case("slab") {
         "upper floor"
-    } else if name.eq_ignore_ascii_case("raise") {
-        // Raise is Extrude on a floor.
-        "extrude"
     } else {
         name
     };
@@ -298,7 +295,7 @@ impl EditorWorkspace {
                 } else {
                     FaceRef::ceiling(room, cell)
                 };
-                self.set_grid_tool(GridTool::Height);
+                self.set_grid_tool(GridTool::Edit);
                 triangle_tool::pose_drag(self, face, tri, clicks)?;
             }
             "verb-drag" => {

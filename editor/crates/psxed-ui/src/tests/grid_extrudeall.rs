@@ -348,7 +348,7 @@ fn extrudeall_captures() {
         for _ in 0..3 {
             rig.frame(vec![]);
         }
-        rig.ws.set_grid_tool(crate::grid_tools::GridTool::Extrude);
+        rig.ws.set_grid_tool(crate::grid_tools::GridTool::Raise);
         rig.ws.grid_active_room = Some(HALL);
         let s = rig.world().scale.to_editor(1024) as f32;
         look(

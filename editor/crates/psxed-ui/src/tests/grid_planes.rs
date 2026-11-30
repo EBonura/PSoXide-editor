@@ -36,7 +36,7 @@ fn rig_with_plane(label: &str, persp: bool, plane: GridPlane) -> (GridRig, Plane
         add_plane(world, 0, plane).expect("room for the plane")
     };
     rig.ws.grid_changed();
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.ws.select_planes(vec![id]);
     rig.pump(vec![], egui::Modifiers::NONE);
     (rig, id)

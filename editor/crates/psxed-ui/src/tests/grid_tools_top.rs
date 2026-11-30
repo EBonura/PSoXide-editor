@@ -3,7 +3,7 @@
 use super::grid_rig::*;
 use super::*;
 use crate::grid_tools::{Gesture, GridTool};
-use psxed_project::grid::edit::{FaceRef, GridElement};
+use psxed_project::grid::edit::FaceRef;
 use psxed_project::grid::{GridSplit, WallEdge};
 
 fn shift() -> egui::Modifiers {
@@ -188,53 +188,9 @@ fn r_turns_the_wall_direction_through_the_diagonals_and_back_to_auto() {
 }
 
 #[test]
-fn select_picks_a_cell_ctrl_toggles_and_shift_ranges() {
-    let mut rig = GridRig::top("grid-select", flat_project(5, 5, false));
-    rig.tool(GridTool::Select);
-    rig.click(rig.cell_centre(1, 1));
-    assert_eq!(
-        rig.ws.grid.selection.items(),
-        &[GridElement::Cell {
-            room: 0,
-            cell: [1, 1]
-        }]
-    );
-    rig.click_with(rig.cell_centre(3, 1), ctrl());
-    assert_eq!(rig.ws.grid.selection.len(), 2);
-    rig.click_with(rig.cell_centre(1, 1), ctrl());
-    assert_eq!(rig.ws.grid.selection.len(), 1);
-    // Shift extends over the rectangle from the last pick.
-    rig.click(rig.cell_centre(0, 0));
-    rig.click_with(rig.cell_centre(2, 1), shift());
-    assert_eq!(
-        rig.ws.grid.selection.len(),
-        6,
-        "{:?}",
-        rig.ws.grid.selection
-    );
-    // Clicking nothing clears.
-    rig.click(rig.cell_centre(6, 3));
-    assert!(rig.ws.grid.selection.is_empty());
-}
-
-#[test]
-fn a_marquee_selects_the_cells_inside_and_ctrl_adds() {
-    let mut rig = GridRig::top("grid-marquee", flat_project(5, 5, false));
-    rig.tool(GridTool::Select);
-    rig.drag(rig.top_at(0.1 * S, 0.1 * S), rig.top_at(2.9 * S, 1.9 * S));
-    assert_eq!(rig.ws.grid.selection.len(), 6);
-    rig.drag_with(
-        rig.top_at(3.1 * S, 3.1 * S),
-        rig.top_at(4.9 * S, 4.9 * S),
-        ctrl(),
-    );
-    assert_eq!(rig.ws.grid.selection.len(), 6 + 4);
-}
-
-#[test]
 fn ctrl_a_selects_the_room_and_delete_removes_it_in_one_undo_step() {
     let mut rig = GridRig::top("grid-select-all", flat_project(3, 3, true));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.key_with(egui::Key::A, ctrl());
     // 9 floors and 9 ceilings.
     assert_eq!(rig.ws.grid.selection.len(), 18);
@@ -246,19 +202,9 @@ fn ctrl_a_selects_the_room_and_delete_removes_it_in_one_undo_step() {
 }
 
 #[test]
-fn deleting_a_selected_cell_clears_it_entirely() {
-    let mut rig = GridRig::top("grid-delete-cell", flat_project(3, 3, true));
-    rig.tool(GridTool::Select);
-    rig.click(rig.cell_centre(1, 1));
-    rig.key(egui::Key::Backspace);
-    assert!(floor_heights(rig.world(), 0, [1, 1]).is_none());
-    assert_eq!(rig.world().rooms[0].sector_count(), 8);
-}
-
-#[test]
 fn the_height_tool_drags_a_cell_corner_and_its_neighbours_follow() {
     let mut rig = GridRig::top("grid-height-vertex", flat_project(3, 3, false));
-    rig.tool(GridTool::Height);
+    rig.tool(GridTool::Edit);
     rig.ws.grid.link = true;
     // The lattice vertex shared by cells (0,0), (1,0), (0,1), (1,1).
     let vertex = rig.top_at(S, S);
@@ -292,7 +238,7 @@ fn raised_corners(rig: &GridRig) -> usize {
 #[test]
 fn weld_is_off_by_default_so_only_the_picked_corner_moves_and_l_turns_it_on() {
     let mut rig = GridRig::top("grid-height-weld", flat_project(3, 3, false));
-    rig.tool(GridTool::Height);
+    rig.tool(GridTool::Edit);
     assert!(!rig.ws.grid.link, "Weld starts off");
     let vertex = rig.top_at(S, S);
     let up = vertex + Vec2::new(0.0, -crate::grid_tools::view::TOP_PIXELS_PER_CLICK);
@@ -308,14 +254,14 @@ fn weld_is_off_by_default_so_only_the_picked_corner_moves_and_l_turns_it_on() {
 #[test]
 fn alt_snaps_height_to_the_fine_step_and_escape_cancels_the_drag() {
     let mut rig = GridRig::top("grid-height-fine", flat_project(2, 2, false));
-    rig.tool(GridTool::Height);
+    rig.tool(GridTool::Edit);
     let vertex = rig.top_at(S, S);
     // 12 pixels is two thirds of a click: with Alt it snaps to 64s (192).
     rig.drag_with(vertex, vertex + Vec2::new(0.0, -12.0), egui::Modifiers::ALT);
     assert_eq!(floor_heights(rig.world(), 0, [0, 0]).unwrap()[2], 192);
     // Escape in the middle of a drag puts the heights back.
     let mut rig = GridRig::top("grid-height-escape", flat_project(2, 2, false));
-    rig.tool(GridTool::Height);
+    rig.tool(GridTool::Edit);
     let vertex = rig.top_at(S, S);
     rig.drag_hold(
         vertex,
@@ -330,7 +276,7 @@ fn alt_snaps_height_to_the_fine_step_and_escape_cancels_the_drag() {
 #[test]
 fn page_up_nudges_the_selection_by_a_click() {
     let mut rig = GridRig::top("grid-nudge", flat_project(2, 2, false));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(rig.cell_centre(0, 0));
     rig.key(egui::Key::PageUp);
     assert_eq!(floor_heights(rig.world(), 0, [0, 0]).unwrap(), [256; 4]);
@@ -412,7 +358,7 @@ fn paint_applies_the_palette_material_and_a_stroke_is_one_undo_step() {
 fn the_palette_click_applies_to_the_selection() {
     let mut rig = GridRig::top("grid-palette-apply", flat_project(3, 1, false));
     let (brick, _) = two_materials(&mut rig);
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(rig.cell_centre(0, 0));
     rig.click_with(rig.cell_centre(2, 0), ctrl());
     assert_eq!(rig.ws.apply_grid_material_to_selection(brick), 2);
@@ -452,8 +398,12 @@ fn copy_flip_and_paste_stamps_the_selection_elsewhere() {
             .unwrap()
             .heights = [256, 512, 512, 256];
     }
-    rig.tool(GridTool::Select);
-    rig.drag(rig.top_at(0.1 * S, 0.1 * S), rig.top_at(1.9 * S, 0.9 * S));
+    rig.tool(GridTool::Edit);
+    rig.drag_with(
+        rig.top_at(0.1 * S, 0.1 * S),
+        rig.top_at(1.9 * S, 0.9 * S),
+        egui::Modifiers::SHIFT,
+    );
     assert_eq!(rig.ws.grid.selection.len(), 2);
     rig.key_with(egui::Key::C, ctrl());
     assert!(rig.ws.grid.clipboard.is_some());
@@ -479,7 +429,7 @@ fn copy_flip_and_paste_stamps_the_selection_elsewhere() {
 #[test]
 fn escape_drops_the_paste_ghost_and_then_the_selection() {
     let mut rig = GridRig::top("grid-esc", flat_project(3, 3, false));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(rig.cell_centre(0, 0));
     rig.key_with(egui::Key::C, ctrl());
     rig.key_with(egui::Key::V, ctrl());
@@ -496,7 +446,7 @@ fn tool_keys_switch_tools() {
     for (key, tool) in [
         (egui::Key::F, GridTool::Floor),
         (egui::Key::C, GridTool::Ceiling),
-        (egui::Key::H, GridTool::Height),
+        (egui::Key::H, GridTool::Ramp),
         (egui::Key::P, GridTool::Paint),
         (egui::Key::O, GridTool::Place),
         (egui::Key::V, GridTool::Edit),
@@ -508,14 +458,10 @@ fn tool_keys_switch_tools() {
     for (key, tool) in [
         (egui::Key::F, GridTool::Wall),
         (egui::Key::C, GridTool::Split),
-        (egui::Key::H, GridTool::Ramp),
     ] {
         rig.key_with(key, egui::Modifiers::SHIFT);
         assert_eq!(rig.ws.grid.tool, tool);
     }
-    // The classic Select tool is Shift+V.
-    rig.key_with(egui::Key::V, egui::Modifiers::SHIFT);
-    assert_eq!(rig.ws.grid.tool, GridTool::Select);
 }
 
 #[test]
@@ -567,7 +513,7 @@ fn selecting_a_grid_cell_leaves_nodes_alone_and_clicking_a_node_clears_the_cells
         .unwrap()
         .transform
         .translation = [4.5 * S, 300.0, 4.5 * S];
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(rig.cell_centre(0, 0));
     assert_eq!(rig.ws.grid.selection.len(), 1);
     rig.click(rig.cell_centre(4, 4));
@@ -581,7 +527,7 @@ fn selecting_a_grid_cell_leaves_nodes_alone_and_clicking_a_node_clears_the_cells
 #[test]
 fn undo_during_a_gesture_abandons_it_and_stale_selection_is_pruned() {
     let mut rig = GridRig::top("grid-stale", flat_project(3, 3, false));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(rig.cell_centre(2, 2));
     // Delete it, undo, redo: the selection never points at a missing cell.
     rig.key(egui::Key::Delete);
@@ -638,7 +584,7 @@ fn new_surfaces_and_walls_take_the_materials_already_in_the_room() {
     let mut rig = GridRig::top("grid-new-material", flat_project(3, 3, true));
     let (brick, _) = two_materials(&mut rig);
     // Texture the existing floors, then extend the room.
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.key_with(egui::Key::A, ctrl());
     assert!(rig.ws.apply_grid_material_to_selection(brick) > 0);
     rig.ws.grid.material = None;
@@ -665,12 +611,9 @@ fn the_cursor_tells_what_the_tool_will_do() {
     let mut rig = GridRig::top("grid-cursor", flat_project(3, 3, false));
     rig.tool(GridTool::Floor);
     assert_eq!(rig.ws.grid_cursor(), C::Crosshair);
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.move_to(rig.top_at(-300.0 * S, 0.0), egui::Modifiers::NONE);
     assert_eq!(rig.ws.grid_cursor(), C::Default);
     rig.move_to(rig.cell_centre(1, 1), egui::Modifiers::NONE);
     assert_eq!(rig.ws.grid_cursor(), C::PointingHand);
-    rig.tool(GridTool::Height);
-    rig.move_to(rig.cell_centre(1, 1), egui::Modifiers::NONE);
-    assert_eq!(rig.ws.grid_cursor(), C::ResizeVertical);
 }

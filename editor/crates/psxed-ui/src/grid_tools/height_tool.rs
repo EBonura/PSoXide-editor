@@ -6,7 +6,6 @@
 //! clicks (finer with Alt). The corners that move are the selection's, plus
 //! every corner coincident with them while Weld is on (L toggles it; off by default).
 
-use super::pick::PickLevel;
 use super::view::cell_at_editor;
 use super::*;
 
@@ -175,124 +174,6 @@ fn top_leaf_element(
         }
     }
     Some(GridElement::Face(face))
-}
-
-/// What a press at `ptr` grabs for a height edit.
-pub(super) fn element_at(ws: &EditorWorkspace, ptr: &GridPointer) -> Option<GridElement> {
-    match ptr.view {
-        GridView::Top(transform) => top_element(ws, transform, ptr.pos),
-        GridView::Persp(rect) => ws
-            .pick_element_3d(rect, ptr.pos, PickLevel::Vertex)
-            .map(|(e, _)| e),
-    }
-}
-
-/// A press with the Height tool: a height drag on what is under the pointer;
-/// on empty space a box selection; on something Height cannot move, a hint
-/// that says why.
-pub(super) fn press(ws: &mut EditorWorkspace, ptr: &GridPointer) {
-    if begin(ws, ptr) {
-        return;
-    }
-    if element_at(ws, &ptr.at_press()).is_none() {
-        super::select_tool::start_marquee(ws, ptr);
-    } else {
-        ws.status = "Height cannot move that: it has no corner to raise or lower. \
-                     Pick a floor, ceiling or wall face, an edge or a corner"
-            .to_string();
-    }
-}
-
-/// Start a height drag on what is under the pointer (or the selection when
-/// that is part of it).
-pub(super) fn begin(ws: &mut EditorWorkspace, ptr: &GridPointer) -> bool {
-    let press = ptr.at_press();
-    // Alt on a face (not a vertex or an edge) grabs one triangle.
-    if press.alt() && super::triangle_tool::begin_drag(ws, ptr) {
-        return true;
-    }
-    let Some(element) = element_at(ws, &press) else {
-        return false;
-    };
-    // A press on a face whose triangle is selected keeps the triangle.
-    let triangle_of_face = matches!(element, GridElement::Face(f)
-        if ws.grid.selection.items().iter().any(
-            |e| matches!(e, GridElement::Triangle { face, .. } if *face == f)));
-    if !triangle_of_face && !ws.grid.selection.contains(&element) {
-        ws.grid.selection.replace(element);
-    }
-    ws.after_grid_selection_changed();
-    let Some(world) = ws.project.active_scene().world.grid() else {
-        return false;
-    };
-    let corners = ws.grid.selection.corners(world);
-    // The document before anything is made finer, for the undo step.
-    let before = Box::new(ws.project.clone());
-    let link = ws.grid.link;
-    let Some(world) = ws.project.active_scene_mut().world.grid_mut() else {
-        return false;
-    };
-    let (drag, followed) = HeightDrag::begin_following(world, &corners, link);
-    if drag.is_empty() {
-        return false;
-    }
-    if followed != corners {
-        // Leaves above a sector were subdivided to let the corners move on
-        // their own; the selection moves to where its corners are now.
-        ws.grid
-            .selection
-            .set(followed.iter().map(|c| GridElement::Vertex(*c)));
-        ws.grid_changed();
-    }
-    let Some(world) = ws.project.active_scene().world.grid() else {
-        return false;
-    };
-    let corners = followed;
-    // Rate: pixels per grid unit at the grabbed point.
-    let grab = corners
-        .first()
-        .and_then(|c| c.grid_pos(world))
-        .map(|g| {
-            [
-                world.scale.to_editor(g[0]) as f32,
-                world.scale.to_editor(g[1]) as f32,
-                world.scale.to_editor(g[2]) as f32,
-            ]
-        })
-        .unwrap_or([0.0; 3]);
-    let ppu = ws.grid_pixels_per_unit(&press, grab);
-    // Pressing a whole floor or ceiling face levels it: every drag leaves a
-    // flat platform at the highest corner's height plus the drag.
-    let flat = match element {
-        GridElement::Face(face)
-            if matches!(
-                face.target,
-                psxed_project::grid::edit::FaceTarget::Surface { .. }
-            ) =>
-        {
-            let heights = corners
-                .iter()
-                .filter(|c| c.face == face)
-                .filter_map(|c| Some((*c, c.grid_pos(world)?[1])))
-                .collect::<Vec<_>>();
-            heights
-                .iter()
-                .map(|(_, y)| *y)
-                .max()
-                .map(|top| (heights.into_iter().map(|(c, _)| c).collect(), top))
-        }
-        _ => None,
-    };
-    ws.grid.gesture = Gesture::Height(Box::new(HeightGesture {
-        drag,
-        press_y: press.pos.y,
-        pixels_per_unit: ppu,
-        delta: 0,
-        before: Some(before),
-        triangle: None,
-        flat,
-    }));
-    true
 }
 
 pub(super) fn drag(ws: &mut EditorWorkspace, ptr: &GridPointer) {

@@ -11,11 +11,11 @@ impl EditorWorkspace {
     /// Options of the active verb, in the strip's option row.
     pub(super) fn draw_verb_options(&mut self, ui: &mut egui::Ui) {
         // What Extrude moves follows what was pressed: no chip to set first.
-        if self.grid.tool == GridTool::Extrude && self.grid.verb.surface == ExtrudeSurface::Wall {
+        if self.grid.tool == GridTool::Raise && self.grid.verb.surface == ExtrudeSurface::Wall {
             return self.draw_wall_options(ui);
         }
         // Extrude picks with the box and a click: it has no Region sources.
-        if self.grid.tool != GridTool::Extrude {
+        if self.grid.tool != GridTool::Raise {
             ui.label(RichText::new("Region").color(STUDIO_TEXT_WEAK).size(11.0));
             // A flight is a rectangle or a path; the other sources make no order
             // of treads.
@@ -85,7 +85,7 @@ impl EditorWorkspace {
             ui.separator();
         }
         match self.grid.tool {
-            GridTool::Extrude => self.draw_raise_options(ui),
+            GridTool::Raise => self.draw_raise_options(ui),
             GridTool::Ramp => self.draw_ramp_options(ui),
             GridTool::Stairs => self.draw_stairs_options(ui),
             GridTool::Spiral => self.draw_spiral_options(ui),
@@ -430,7 +430,7 @@ impl EditorWorkspace {
                         GridTool::Slab => {
                             "Adds a floor above this one, with open space underneath (needs a ceiling or open sky above). Drag a rectangle, then press on it and drag up"
                         }
-                        GridTool::Extrude => {
+                        GridTool::Raise => {
                             "Press a floor, a ceiling or a wall piece and drag: it is picked and moves in the same press. Shift-drag draws a box that picks many of one kind (Shift+Alt adds to the pick)"
                         }
                         _ => "Drag a marquee (or use the brush or a path) to pick the sectors, then press on them and drag up or down",
@@ -498,7 +498,7 @@ impl EditorWorkspace {
                         }
                     ));
                 }
-                if self.grid.tool == GridTool::Extrude {
+                if self.grid.tool == GridTool::Raise {
                     let default = psxed_project::grid::edit::verbs::raise::default_mode(world, region);
                     let mode = self.grid.verb.raise_mode.unwrap_or(default);
                     ui.label(format!(

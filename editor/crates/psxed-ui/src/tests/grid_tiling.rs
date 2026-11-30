@@ -29,7 +29,7 @@ fn inspector_text(ws: &mut EditorWorkspace) -> String {
 
 fn workspace(label: &str) -> EditorWorkspace {
     let mut ws = EditorWorkspace::with_project(test_temp_dir(label), flat_project(5, 5, true));
-    ws.apply_grid_pose("tool=select;select=floors:2,2:2,2")
+    ws.apply_grid_pose("tool=edit;select=floors:2,2:2,2")
         .unwrap();
     ws
 }
@@ -237,7 +237,7 @@ fn clicking_the_tiling_buttons_edits_the_selected_face() {
 fn a_multi_face_selection_fits_across_the_whole_rectangle() {
     let mut ws =
         EditorWorkspace::with_project(test_temp_dir("tiling-across"), flat_project(6, 4, true));
-    ws.apply_grid_pose("tool=select;select=floors:1,1:4,2")
+    ws.apply_grid_pose("tool=edit;select=floors:1,1:4,2")
         .unwrap();
     let text = inspector_text(&mut ws);
     assert!(text.contains("Fit across the selection"), "{text}");

@@ -107,29 +107,6 @@ impl EditorWorkspace {
             | GridTool::Lever
             | GridTool::Checkpoint => self.draw_build_options(ui),
             GridTool::Edit => self.draw_edit_options(ui),
-            GridTool::Select | GridTool::Height => {
-                // Weld moves the corners that share a position together: Height always has
-                // some, Select once something is picked. Move and Global are
-                // the gizmo of a selected node.
-                let picked = !self.grid.selection.is_empty();
-                if self.grid.tool == GridTool::Height || picked {
-                    ui.toggle_value(&mut self.grid.link, "Weld").on_hover_text(
-                        "L: weld, so coincident corners move together (off by default)",
-                    );
-                }
-                if self.grid.tool == GridTool::Select {
-                    self.draw_merge_buttons(ui);
-                }
-                let node_selected = self.selection.selected_node != NodeId::ROOT
-                    || self
-                        .selection
-                        .selected_nodes
-                        .iter()
-                        .any(|n| *n != NodeId::ROOT);
-                if self.grid.tool == GridTool::Select && node_selected {
-                    self.draw_transform_gizmo_toolbar_controls(ui);
-                }
-            }
             GridTool::Place => {
                 self.draw_add_menu(ui);
                 ui.label(
@@ -147,7 +124,7 @@ impl EditorWorkspace {
                         .size(11.0),
                 );
             }
-            GridTool::Extrude
+            GridTool::Raise
             | GridTool::Ramp
             | GridTool::Stairs
             | GridTool::Spiral
@@ -189,7 +166,7 @@ impl EditorWorkspace {
 
     /// The Snap rule at the right end of the options bar.
     fn grid_snap_text(&self) -> String {
-        if matches!(self.grid.tool, GridTool::Plane | GridTool::Select)
+        if matches!(self.grid.tool, GridTool::Plane | GridTool::Edit)
             && !self.grid.plane_sel.is_empty()
             || matches!(self.grid.tool, GridTool::Plane | GridTool::Mesh)
         {
@@ -371,7 +348,7 @@ impl EditorWorkspace {
             return "Click place | Shift keep stamping | R turn | H flip | Esc cancel";
         }
         if !self.grid.plane_sel.is_empty()
-            && matches!(self.grid.tool, GridTool::Select | GridTool::Plane)
+            && matches!(self.grid.tool, GridTool::Edit | GridTool::Plane)
         {
             return "Drag a handle: corners and edges stretch, green ring turns, blue tip tilts | Drag body slides, Shift up/down | Alt 64, Shift+Alt free | R turn | Del | Ctrl+C/V";
         }

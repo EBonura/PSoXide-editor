@@ -13,24 +13,14 @@ pub(crate) struct ToolEntry {
 }
 
 /// Every tool, in strip order.
-pub(crate) const CATALOG: [ToolEntry; 32] = [
+pub(crate) const CATALOG: [ToolEntry; 30] = [
     ToolEntry {
         tool: GridTool::Edit,
         group: ToolGroup::Edit,
         hint: "Hover shows the drag | Click select | Shift+click range | Ctrl toggle | Shift+drag box | double-click room or run | type a number, Enter | R repeat | ` cycle | Esc cancel",
     },
     ToolEntry {
-        tool: GridTool::Select,
-        group: ToolGroup::Edit,
-        hint: "Click pick | Shift range | Ctrl toggle | Drag box | Shift-drag height | Del delete | Ctrl+C/V copy",
-    },
-    ToolEntry {
-        tool: GridTool::Height,
-        group: ToolGroup::Edit,
-        hint: "Drag up/down | Alt fine | Alt+drag a face: one triangle | L weld | PgUp/PgDn nudge | Esc cancel",
-    },
-    ToolEntry {
-        tool: GridTool::Extrude,
+        tool: GridTool::Raise,
         group: ToolGroup::Edit,
         hint: "Press a floor, ceiling or wall and drag (walls: along the normal) | Shift-drag a box picks many, Shift+Alt adds | Click Shift adds | = out, - in | Tab Offset/Level | Alt fine | Esc cancel",
     },

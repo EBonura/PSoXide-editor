@@ -18,15 +18,16 @@ fn rig_with_plane(label: &str, ceiling: bool) -> (GridRig, PlaneId) {
         add_plane(world, 0, plane).expect("room for the plane")
     };
     rig.ws.grid_changed();
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.pump(vec![], egui::Modifiers::NONE);
     (rig, id)
 }
 
 fn selected_cell(rig: &GridRig) -> bool {
+    // The Edit tool picks the floor of the sector, not the sector whole.
     matches!(
         rig.ws.grid.selection.items(),
-        [GridElement::Cell { cell: [2, 2], .. }]
+        [GridElement::Face(face)] if face.cell() == [2, 2]
     )
 }
 

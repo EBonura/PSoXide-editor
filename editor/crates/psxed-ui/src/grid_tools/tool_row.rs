@@ -33,9 +33,7 @@ const OBJECT_KINDS: [(&str, PlaceKind, char); 3] = [
 pub(crate) const fn tool_icon(tool: GridTool) -> char {
     match tool {
         GridTool::Edit => icons::MOUSE_POINTER_2,
-        GridTool::Select => icons::POINTER,
-        GridTool::Height => icons::ARROW_UP_DOWN,
-        GridTool::Extrude => icons::ARROW_UP_FROM_LINE,
+        GridTool::Raise => icons::ARROW_UP_FROM_LINE,
         GridTool::Room => icons::SQUARE,
         GridTool::Corridor => icons::ROUTE,
         GridTool::Opening => icons::DOOR_OPEN,
@@ -130,10 +128,11 @@ fn tool_hover(tool: GridTool) -> String {
 }
 
 /// The tools a level is built with, in strip order: each has its own button.
-pub(crate) const ESSENTIAL: [GridTool; 6] = [
+pub(crate) const ESSENTIAL: [GridTool; 7] = [
     GridTool::Edit,
     GridTool::Room,
     GridTool::Door,
+    GridTool::Raise,
     GridTool::Stairs,
     GridTool::Ramp,
     GridTool::Paint,

@@ -28,7 +28,7 @@ pub(super) fn cells() -> Vec<(&'static str, View, Result<(), String>)> {
                 }
                 let mut painted = false;
                 for n in 1..6 {
-                    let _ = start(&mut rig, GridTool::Select, Start::Strip);
+                    let _ = start(&mut rig, GridTool::Edit, Start::Strip);
                     if !lib_swatch(&mut rig, n) || rig.ws.grid.tool != GridTool::Paint {
                         continue;
                     }

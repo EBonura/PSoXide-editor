@@ -112,17 +112,6 @@ fn f_edit(rig: &mut WindowRig, v: View, r: bool) -> Result<Out, String> {
     Ok(out)
 }
 
-fn f_box(rig: &mut WindowRig, v: View, r: bool) -> Result<Out, String> {
-    let (a, b) = (v.cell(rig, [0, 0]), v.cell(rig, [2, 2]));
-    let mut out = mark(rig);
-    go(rig, a, b, r, &mut out);
-    Ok(out)
-}
-
-fn f_height(rig: &mut WindowRig, v: View, r: bool) -> Result<Out, String> {
-    f_edit(rig, v, r)
-}
-
 fn f_extrude(rig: &mut WindowRig, v: View, r: bool) -> Result<Out, String> {
     cells_up(rig, v, [1, 1], [2, 2], r)
 }
@@ -387,7 +376,7 @@ fn f_paint(rig: &mut WindowRig, v: View, r: bool) -> Result<Out, String> {
     }
     let mut armed = false;
     for n in 1..6 {
-        let _ = start(rig, GridTool::Select, Start::Strip);
+        let _ = start(rig, GridTool::Edit, Start::Strip);
         if lib_swatch(rig, n) && rig.ws.grid.tool == GridTool::Paint {
             armed = true;
             break;
@@ -434,11 +423,9 @@ fn f_mesh(rig: &mut WindowRig, v: View, r: bool) -> Result<Out, String> {
     Ok(out)
 }
 
-pub(super) const FLOWS: [(GridTool, Expect, Flow); 32] = [
+pub(super) const FLOWS: [(GridTool, Expect, Flow); 30] = [
     (GridTool::Edit, Expect::Doc, f_edit),
-    (GridTool::Select, Expect::Selection, f_box),
-    (GridTool::Height, Expect::Doc, f_height),
-    (GridTool::Extrude, Expect::Doc, f_extrude),
+    (GridTool::Raise, Expect::Doc, f_extrude),
     (GridTool::Room, Expect::Doc, f_room),
     (GridTool::Corridor, Expect::Doc, f_corridor),
     (GridTool::Opening, Expect::Doc, f_opening),

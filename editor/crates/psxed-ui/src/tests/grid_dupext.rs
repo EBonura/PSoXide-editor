@@ -10,11 +10,11 @@ use psxed_project::{NodeId, NodeKind};
 #[test]
 fn choosing_any_tool_keeps_the_selection() {
     for tool in GridTool::ALL {
-        if tool == GridTool::Select {
+        if tool == GridTool::Edit {
             continue;
         }
         let mut rig = GridRig::persp("dupext-clear", flat_project(4, 4, true));
-        rig.tool(GridTool::Select);
+        rig.tool(GridTool::Edit);
         rig.ws
             .grid
             .selection
@@ -40,7 +40,7 @@ fn going_back_to_select_keeps_what_is_selected() {
         .grid
         .selection
         .replace(GridElement::Face(FaceRef::floor(0, [1, 1])));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     assert_eq!(rig.ws.grid.selection.len(), 1);
 }
 
@@ -102,7 +102,7 @@ fn cmd_d_on_a_light_grabs_a_copy_called_light_2_that_follows_the_pointer_and_dro
     let mut rig = GridRig::top("dup-light", flat_project(8, 8, true));
     let source = light(&mut rig, "Light 1", [1536.0, 600.0, 1536.0]);
     rig.ws.replace_node_selection(source);
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     let original = rig.ws.project.clone();
     cmd_d(&mut rig);
     assert!(rig.ws.grid.grab.is_some(), "{}", rig.ws.status);
@@ -294,7 +294,7 @@ fn platform() -> (GridRig, NodeId, NodeId) {
     let on = light(&mut rig, "Light 1", [1536.0, 600.0, 1536.0]);
     let off = light(&mut rig, "Light 2", [6656.0, 600.0, 6656.0]);
     rig.ws.grid_changed();
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.ws.grid.selection.set([
         GridElement::Cell {
             room: 0,

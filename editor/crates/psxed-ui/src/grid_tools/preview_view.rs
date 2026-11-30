@@ -55,10 +55,7 @@ impl EditorWorkspace {
     /// Whether a pointer gesture that rewrites the document live is under
     /// way.
     pub(crate) fn gesture_is_live(&self) -> bool {
-        !matches!(
-            self.grid.gesture,
-            Gesture::Idle | Gesture::Node
-        ) || self.grid.build.is_dragging()
+        !matches!(self.grid.gesture, Gesture::Idle | Gesture::Node) || self.grid.build.is_dragging()
     }
 
     /// Publish this frame's view settings to the 3D preview. A scene that is

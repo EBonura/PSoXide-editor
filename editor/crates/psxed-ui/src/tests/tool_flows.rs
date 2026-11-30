@@ -210,7 +210,7 @@ pub(super) fn pick_style(rig: &mut WindowRig, shown: &str, entry_contains: &str)
 /// Raise the 2x2 block of the far room under (11, 1) by two clicks with the
 /// Height tool from the Classic menu.
 fn lift_far_room(rig: &mut WindowRig) {
-    assert!(start(rig, GridTool::Height, Start::Strip));
+    assert!(start(rig, GridTool::Edit, Start::Strip));
     let p = plan_px(rig, [11, 1]);
     rig.drag(p, p + Vec2::new(0.0, -40.0));
     assert_eq!(
@@ -432,7 +432,7 @@ fn bridge_across_a_gap_with_parapet_and_piers() {
     second_room(&mut rig, [9, 0], [12, 3]);
     // Both ends stand on platforms (Height tool, Classic menu), so there is
     // ground below the deck for piers.
-    assert!(start(&mut rig, GridTool::Height, Start::Strip));
+    assert!(start(&mut rig, GridTool::Edit, Start::Strip));
     for c in [[5, 2], [9, 2]] {
         let p = plan_px(&rig, c);
         rig.drag(p, p + Vec2::new(0.0, -200.0));

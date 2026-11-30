@@ -208,7 +208,7 @@ fn paint_turn_and_mirror_keys_are_not_tool_keys_so_every_tool_key_still_switches
         assert_eq!(rig.ws.grid.tool.key(), tool.key(), "{}", tool.label());
     }
     // Away from Paint, M and R do not touch the brush.
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     let brush = rig.ws.grid.paint.orient;
     rig.key(egui::Key::R);
     rig.key(egui::Key::M);
@@ -219,7 +219,7 @@ fn paint_turn_and_mirror_keys_are_not_tool_keys_so_every_tool_key_still_switches
 fn p_and_the_tool_row_still_choose_paint_and_the_brush_survives_a_tool_change() {
     let (mut rig, _) = painting();
     rig.key(egui::Key::R);
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.key(egui::Key::P);
     assert_eq!(rig.ws.grid.tool, GridTool::Paint);
     assert_eq!(rig.ws.grid.paint.orient.turns, 1);
@@ -290,7 +290,7 @@ fn only_the_paint_tool_with_a_material_previews_and_ctrl_samples_instead() {
     rig.move_to(rig.cell_centre(1, 0), egui::Modifiers::NONE);
     assert!(published(&rig).is_some());
     // Another tool: no paint preview.
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.move_to(rig.cell_centre(1, 0), egui::Modifiers::NONE);
     assert_eq!(published(&rig), None);
     // No material: nothing to preview.

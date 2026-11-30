@@ -80,7 +80,7 @@ fn painting_a_derived_wall_in_3d_writes_the_override_not_a_wall_record() {
 #[test]
 fn the_select_tool_picks_a_derived_wall_line_in_the_top_view() {
     let mut rig = GridRig::top("derived-pick", derived_project(5, 5));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     // The west outline of cell (0, 2): click on its edge.
     rig.click(rig.top_at(0.0, 2.5 * S));
     let want = FaceRef::derived(0, [0, 2], WallEdge::West, DerivedKind::Closure);
@@ -114,7 +114,7 @@ fn a_raised_platform_shows_its_risers_and_hiding_one_survives_undo() {
     let riser = FaceRef::derived(0, [2, 1], WallEdge::South, DerivedKind::Riser);
     assert!(riser.exists(rig.world()));
     rig.ws.grid.selection.set(vec![GridElement::Face(riser)]);
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.key(egui::Key::Delete);
     assert_eq!(all_faces(rig.world()).len(), before + 3);
     rig.ws.do_undo();

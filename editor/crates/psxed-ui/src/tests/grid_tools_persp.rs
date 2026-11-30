@@ -49,7 +49,7 @@ fn shift_in_3d_turns_pointer_height_into_surface_height() {
 #[test]
 fn select_picks_the_vertex_then_the_edge_then_the_face() {
     let mut rig = GridRig::persp("persp-pick", flat_project(5, 5, false));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     // On a lattice vertex (shared by four floors): a vertex.
     let corner = ground(&rig, 2.0, 2.0, 0.0);
     rig.click(corner);
@@ -97,7 +97,7 @@ fn a_vertex_hidden_behind_a_wall_is_not_picked_but_the_wall_is() {
     // An edit through the editor bumps the document revision the pick cache
     // goes by; the overlay builds the cache every frame in the Select tool.
     rig.ws.grid_changed();
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     // The floor vertex at (2, 2) is behind the wall at z = 3 as seen from
     // the camera far to the south, but only if the wall covers it on
     // screen. Aim at the wall's face instead and expect the wall.
@@ -126,16 +126,16 @@ fn a_vertex_hidden_behind_a_wall_is_not_picked_but_the_wall_is() {
 }
 
 #[test]
-fn shift_drag_raises_a_selected_vertex_by_clicks_in_3d() {
+fn a_drag_raises_a_selected_vertex_by_clicks_in_3d() {
     let mut rig = GridRig::persp("persp-shift-drag", flat_project(5, 5, false));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.ws.grid.link = true;
     let corner = ground(&rig, 2.0, 2.0, 0.0);
     rig.click(corner);
     let one_click = (rig.screen_of([2.0 * S, 0.0, 2.0 * S]).y
         - rig.screen_of([2.0 * S, 256.0, 2.0 * S]).y)
         .abs();
-    rig.drag_with(corner, corner + Vec2::new(0.0, -3.0 * one_click), shift());
+    rig.drag(corner, corner + Vec2::new(0.0, -3.0 * one_click));
     let w = rig.world();
     // The four floors that meet at the vertex all lean up by 3 clicks.
     assert_eq!(floor_heights(w, 0, [1, 1]).unwrap()[2], 768);
@@ -148,7 +148,7 @@ fn shift_drag_raises_a_selected_vertex_by_clicks_in_3d() {
 #[test]
 fn the_height_tool_lifts_a_face_in_3d_and_undo_restores_it() {
     let mut rig = GridRig::persp("persp-height-face", flat_project(5, 5, false));
-    rig.tool(GridTool::Height);
+    rig.tool(GridTool::Edit);
     let middle = ground(&rig, 2.5, 2.5, 0.0);
     let one_click = (rig.screen_of([2.5 * S, 0.0, 2.5 * S]).y
         - rig.screen_of([2.5 * S, 256.0, 2.5 * S]).y)
@@ -202,10 +202,10 @@ fn hovering_the_wall_tool_shows_the_gap_it_would_fill() {
 #[test]
 fn a_marquee_in_3d_selects_the_facing_faces_inside_it() {
     let mut rig = GridRig::persp("persp-marquee", flat_project(5, 5, false));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     // A screen-space box from one ground point to another.
     let (from, to) = (ground(&rig, 0.7, 0.7, 0.0), ground(&rig, 3.3, 3.3, 0.0));
-    rig.drag(from, to);
+    rig.drag_with(from, to, egui::Modifiers::SHIFT);
     let boxed = Rect::from_two_pos(from, to);
     let selected: Vec<_> = rig.ws.grid.selection.items().to_vec();
     assert!(selected.len() >= 4, "{}", selected.len());

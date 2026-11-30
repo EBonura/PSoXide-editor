@@ -103,7 +103,7 @@ fn shift_m_with_no_cut_picked_says_what_to_do_and_changes_nothing() {
 fn the_lower_band_keeps_its_look_when_a_cut_is_merged() {
     let mut rig = cut_wall();
     let (brick, moss) = (material(&mut rig, "brick"), material(&mut rig, "moss"));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(on_wall(&rig, 2, 300.0));
     rig.ws.choose_palette_material(brick);
     rig.click(on_wall(&rig, 2, 1200.0));
@@ -120,52 +120,10 @@ fn the_lower_band_keeps_its_look_when_a_cut_is_merged() {
 // ---------------------------------------------------------------------
 // Select tool: two neighbouring bands of a wall.
 
-fn two_bands_selected(first_upper: bool) -> (GridRig, ResourceId, ResourceId) {
-    let mut rig = cut_wall();
-    let (brick, moss) = (material(&mut rig, "brick"), material(&mut rig, "moss"));
-    rig.tool(GridTool::Select);
-    rig.click(on_wall(&rig, 2, 300.0));
-    rig.ws.choose_palette_material(brick);
-    rig.click(on_wall(&rig, 2, 1200.0));
-    rig.ws.choose_palette_material(moss);
-    let (first, second) = if first_upper {
-        (1200.0, 300.0)
-    } else {
-        (300.0, 1200.0)
-    };
-    rig.click(on_wall(&rig, 2, first));
-    rig.click_with(on_wall(&rig, 2, second), egui::Modifiers::COMMAND);
-    assert_eq!(
-        rig.ws.grid.selection.bands(rig.world()).len(),
-        2,
-        "{:?}",
-        rig.ws.grid.selection.items()
-    );
-    (rig, brick, moss)
-}
-
-#[test]
-fn two_selected_bands_merge_and_the_first_selected_keeps_its_material() {
-    let (mut rig, brick, moss) = two_bands_selected(true);
-    let before = rig.ws.project.clone();
-    shift_m(&mut rig);
-    assert_eq!(rig.ws.grid.tool, GridTool::Select);
-    assert_eq!(bands_of(&rig, 2), vec![Some(moss)], "{}", rig.ws.status);
-    // One undo step.
-    rig.ws.do_undo();
-    assert_eq!(rig.ws.project, before);
-    // The other way round, the other material wins.
-    let (mut rig, brick2, _) = two_bands_selected(false);
-    let _ = (brick, brick2);
-    shift_m(&mut rig);
-    assert_eq!(bands_of(&rig, 2).len(), 1, "{}", rig.ws.status);
-    assert_eq!(bands_of(&rig, 2), vec![Some(brick2)]);
-}
-
 #[test]
 fn one_selected_band_is_not_enough_to_merge() {
     let mut rig = cut_wall();
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(on_wall(&rig, 2, 300.0));
     let before = rig.ws.project.clone();
     shift_m(&mut rig);
@@ -200,7 +158,7 @@ fn shift_m_in_the_select_tool_merges_the_selected_sibling_cells() {
     let mut rig = halls();
     rig.tool(GridTool::Cells);
     rig.click(rig.cell_centre(4, 4));
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     // Two of the four quarter cells.
     let q = S / 4.0;
     rig.click(rig.top_at(4.0 * S + q, 4.0 * S + q));
@@ -211,7 +169,7 @@ fn shift_m_in_the_select_tool_merges_the_selected_sibling_cells() {
     assert!(rig.ws.grid.selection.len() >= 2, "{}", rig.ws.status);
     let split = rig.ws.project.clone();
     shift_m(&mut rig);
-    assert_eq!(rig.ws.grid.tool, GridTool::Select);
+    assert_eq!(rig.ws.grid.tool, GridTool::Edit);
     assert_eq!(rig.room(0).leaf_count(), 64, "{}", rig.ws.status);
     rig.ws.do_undo();
     assert_eq!(rig.ws.project, split);
@@ -266,7 +224,7 @@ fn the_select_options_row_offers_merge_for_bands_and_for_cells_only_when_they_ca
     let button = rig.at("3D");
     rig.click(button);
     settle(&mut rig);
-    rig.ws.set_grid_tool(GridTool::Select);
+    rig.ws.set_grid_tool(GridTool::Edit);
     settle(&mut rig);
     assert!(rig.find("Merge bands").is_none());
     assert!(rig.find("Merge cells").is_none());

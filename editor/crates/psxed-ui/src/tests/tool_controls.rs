@@ -221,7 +221,7 @@ pub(super) fn sweep_option_bars() -> Tally {
         // The region tools wait for a region: make one, as a person does.
         let needs_region = matches!(
             tool,
-            GridTool::Extrude
+            GridTool::Raise
                 | GridTool::Ramp
                 | GridTool::Stairs
                 | GridTool::Spiral

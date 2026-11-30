@@ -157,7 +157,7 @@ fn a_selected_band_takes_a_palette_material_on_its_segment_only() {
     let mut rig = GridRig::persp("wallfix-select-band", derived_room());
     cut(&mut rig, derived_north(2));
     let brick = paint_with(&mut rig, "brick");
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.click(on_wall(&rig, 2, 300.0));
     rig.ws.choose_palette_material(brick);
     assert_eq!(

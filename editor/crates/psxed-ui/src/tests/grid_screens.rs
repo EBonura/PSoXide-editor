@@ -299,9 +299,9 @@ fn shoot(world: &World, screen: Screen) {
         Screen::Both => "view=split".to_string(),
         Screen::MaterialTab => "view=3d".to_string(),
         Screen::AssetsDrawer => "view=3d;resources=on".to_string(),
-        Screen::TriangleSelected => "view=split;tool=select;select=triangle:2,2,0".to_string(),
+        Screen::TriangleSelected => "view=split;tool=edit;select=triangle:2,2,0".to_string(),
         Screen::LightSelected => {
-            format!("view=3d;tool=select;select=node:{}", world.light())
+            format!("view=3d;tool=edit;select=node:{}", world.light())
         }
     };
     ws.apply_grid_pose(&pose).unwrap();

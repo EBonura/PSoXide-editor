@@ -26,7 +26,7 @@ pub(super) fn rig() -> WindowRig {
     for _ in 0..3 {
         rig.frame(vec![]);
     }
-    rig.ws.set_grid_tool(GridTool::Extrude);
+    rig.ws.set_grid_tool(GridTool::Raise);
     rig.ws.grid_active_room = Some(HALL);
     rig.frame(vec![]);
     look_over_the_hall(&mut rig);

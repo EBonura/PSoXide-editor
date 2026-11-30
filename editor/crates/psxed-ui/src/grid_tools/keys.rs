@@ -230,15 +230,11 @@ impl EditorWorkspace {
         if may_choose
             && matches!(
                 self.grid.tool,
-                GridTool::Bands | GridTool::Cells | GridTool::Select
+                GridTool::Bands | GridTool::Cells | GridTool::Edit
             )
             && pressed_shift(ctx, egui::Key::M)
         {
             self.grid_merge();
-        }
-        // Shift+V is the classic Select tool (V is Edit).
-        if pressed_shift(ctx, egui::Key::V) && may_choose {
-            self.set_grid_tool(GridTool::Select);
         }
         // Shift+N is the Mesh tool (before the tool keys, which would take
         // the N for the Plane tool whatever Shift says).
@@ -310,16 +306,6 @@ impl EditorWorkspace {
                 if bigger {
                     self.paint_zoom(1);
                 }
-            }
-        }
-        // Select: `=` scales the selected faces up a step, `-` down (the
-        // keys the Mesh tool scales with; the brackets nudge the height).
-        if self.grid.tool == GridTool::Select && may_choose {
-            if pressed(ctx, egui::Key::Equals) {
-                self.zoom_selection(1);
-            }
-            if pressed(ctx, egui::Key::Minus) {
-                self.zoom_selection(-1);
             }
         }
         // With the free camera's look button held, W and D fly the camera.
@@ -398,7 +384,7 @@ impl EditorWorkspace {
             return;
         }
         if self.grid.tool.is_verb() {
-            if self.grid.tool == GridTool::Extrude {
+            if self.grid.tool == GridTool::Raise {
                 if pressed(ctx, egui::Key::Equals) || pressed(ctx, egui::Key::Plus) {
                     super::extrude_tool::step_by_key(self, 1);
                 }
@@ -457,7 +443,7 @@ mod tests {
         }
         // The letters the planes and natural terrain tools took.
         for (tool, key) in [
-            (GridTool::Extrude, egui::Key::U),
+            (GridTool::Raise, egui::Key::U),
             (GridTool::Ramp, egui::Key::H),
             (GridTool::Stairs, egui::Key::T),
             (GridTool::Bands, egui::Key::E),

@@ -9,7 +9,6 @@
 //!   selected.
 //! * Shift-drag on an element raises and lowers it (see `height_tool`).
 
-use super::pick::PickLevel;
 use super::view::cell_at_editor;
 use super::*;
 
@@ -135,37 +134,6 @@ pub(super) fn extend_range(
     }
 }
 
-pub(super) fn hover(ws: &mut EditorWorkspace, ptr: &GridPointer) {
-    ws.grid.hover = match ws.grid_pick_for_select(ptr, PickLevel::Vertex) {
-        Some(elements) => GridHover::Elements(elements),
-        None => GridHover::None,
-    };
-}
-
-pub(super) fn press(ws: &mut EditorWorkspace, ptr: &GridPointer) {
-    if ptr.shift() && height_tool::begin(ws, ptr) {
-        return;
-    }
-    start_marquee(ws, ptr);
-}
-
-/// Begin a box selection at the press.
-pub(super) fn start_marquee(ws: &mut EditorWorkspace, ptr: &GridPointer) {
-    ws.grid.gesture = Gesture::Marquee {
-        start: ptr.press.unwrap_or(ptr.pos),
-        current: ptr.pos,
-        additive: ptr.command() || ptr.shift(),
-    };
-}
-
-pub(super) fn drag(ws: &mut EditorWorkspace, ptr: &GridPointer) {
-    match &mut ws.grid.gesture {
-        Gesture::Marquee { current, .. } => *current = ptr.pos,
-        Gesture::Height(_) => height_tool::drag(ws, ptr),
-        _ => {}
-    }
-}
-
 pub(super) fn release(ws: &mut EditorWorkspace, ptr: &GridPointer) {
     match std::mem::take(&mut ws.grid.gesture) {
         Gesture::Marquee {
@@ -268,44 +236,6 @@ pub(super) fn marquee_elements(
             .unwrap_or_default()
         }
     }
-}
-
-pub(super) fn click(ws: &mut EditorWorkspace, ptr: &GridPointer) {
-    if !ptr.shift() && !ptr.command() {
-        if let Some(id) = ws.mesh_in_front(ptr) {
-            ws.select_mesh_instance(id);
-            return;
-        }
-    }
-    let picked = ws.grid_pick_for_select(ptr, PickLevel::Vertex);
-    let Some(world) = ws.project.active_scene().world.grid() else {
-        return;
-    };
-    let Some(picked) = picked else {
-        if !ptr.shift() && !ptr.command() {
-            ws.grid.selection.clear();
-            ws.grid.plane_sel.clear();
-            ws.grid.mesh_sel = None;
-        }
-        return;
-    };
-    if ptr.command() {
-        for element in picked {
-            ws.grid.selection.toggle(element);
-        }
-    } else if ptr.shift() {
-        let selected: Vec<GridElement> = ws.grid.selection.items().to_vec();
-        let first = picked[0];
-        let mut added = extend_range(world, &selected, first);
-        added.extend(picked.iter().skip(1).copied());
-        ws.grid.selection.extend(added);
-        // The click becomes the new anchor.
-        ws.grid.selection.add(first);
-    } else {
-        ws.grid.selection.set(picked);
-    }
-    ws.after_grid_selection_changed();
-    ws.status = format!("{} selected", ws.grid.selection.len());
 }
 
 /// Select everything in the target room.

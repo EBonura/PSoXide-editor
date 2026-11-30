@@ -136,7 +136,10 @@ mod tests {
             done_text("raise the selected ceilings together", -128),
             "lower the selected ceilings together 0.5 clicks"
         );
-        assert_eq!(done_text("lift this corner", -256), "lift this corner -1 clicks");
+        assert_eq!(
+            done_text("lift this corner", -256),
+            "lift this corner -1 clicks"
+        );
         assert_eq!(clicks_text(-128), "-0.5");
         assert_eq!(clicks_text(64), "+0.25");
     }

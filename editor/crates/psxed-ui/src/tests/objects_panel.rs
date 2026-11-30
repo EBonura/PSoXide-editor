@@ -208,7 +208,7 @@ fn objects_captures() {
         let named = populate(&mut rig.ws);
         let actor = named[0].1;
         let light = named[2].1;
-        rig.ws.apply_grid_pose("view=3d;tool=select").unwrap();
+        rig.ws.apply_grid_pose("view=3d;tool=edit").unwrap();
         rig.ws.clear_node_selection_state();
         frames(&mut rig, 4);
         rig.capture(&dir.join(format!("{tag}-objects-list-{label}.png")));
@@ -275,7 +275,7 @@ fn dock_texts(rig: &WindowRig) -> Vec<String> {
 fn populated() -> (WindowRig, Vec<(&'static str, NodeId)>) {
     let mut rig = WindowRig::new();
     let named = populate(&mut rig.ws);
-    rig.ws.apply_grid_pose("view=3d;tool=select").unwrap();
+    rig.ws.apply_grid_pose("view=3d;tool=edit").unwrap();
     rig.ws.clear_node_selection_state();
     frames(&mut rig, 4);
     (rig, named)
@@ -470,7 +470,7 @@ fn plan_rig() -> (WindowRig, Vec<(&'static str, NodeId)>) {
     let (mut rig, named) = populated();
     // The starter project hides its lights in the viewport.
     rig.ws.show_lights = true;
-    rig.ws.apply_grid_pose("view=plan;tool=select").unwrap();
+    rig.ws.apply_grid_pose("view=plan;tool=edit").unwrap();
     frames(&mut rig, 4);
     (rig, named)
 }
@@ -582,7 +582,7 @@ fn clicking_a_row_selects_it_and_highlights_it_in_the_viewport() {
 
 /// A click on the face of room `room`'s cell `(cx, cz)` in the plan.
 fn click_face(rig: &mut WindowRig, cx: i32, cz: i32) {
-    rig.ws.apply_grid_pose("view=plan;tool=select").unwrap();
+    rig.ws.apply_grid_pose("view=plan;tool=edit").unwrap();
     frames(rig, 3);
     rig.click(rig.cell(cx, cz));
     frames(rig, 3);
@@ -615,7 +615,7 @@ fn clicking_a_face_selects_the_face_and_highlights_its_room_in_structure() {
 #[test]
 fn choosing_a_room_in_structure_shows_the_rooms_inspector() {
     let mut rig = WindowRig::new();
-    rig.ws.apply_grid_pose("view=3d;tool=select").unwrap();
+    rig.ws.apply_grid_pose("view=3d;tool=edit").unwrap();
     frames(&mut rig, 3);
     let hall = rig.at("Machine Hall  (64)");
     rig.click(hall);

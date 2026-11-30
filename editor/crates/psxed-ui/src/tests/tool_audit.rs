@@ -60,12 +60,11 @@ fn band(rig: &WindowRig) -> Rect {
 
 /// Put the editor on a neutral tool so a start has to switch.
 pub(super) fn park(rig: &mut WindowRig) {
-    rig.ws
-        .set_grid_tool(if rig.ws.grid.tool == GridTool::Select {
-            GridTool::Split
-        } else {
-            GridTool::Select
-        });
+    rig.ws.set_grid_tool(if rig.ws.grid.tool == GridTool::Edit {
+        GridTool::Split
+    } else {
+        GridTool::Edit
+    });
     frames(rig, 2);
 }
 
@@ -154,10 +153,21 @@ pub(super) fn persp(rig: &mut WindowRig) {
     let r = &world.rooms[room];
     let sector = world.scale.to_editor(1024) as f32;
     let [lx, lz] = r.local(c).unwrap();
-    let h = r.sector(lx, lz).and_then(|s| s.ground_floor()).map_or(0, |f| f.heights[0]);
+    let h = r
+        .sector(lx, lz)
+        .and_then(|s| s.ground_floor())
+        .map_or(0, |f| f.heights[0]);
     let y = crate::grid_tools::view::editor_y(world, r.y_offset, h);
-    let t = [(c[0] as f32 + 1.5) * sector, y, (c[1] as f32 + 1.5) * sector];
-    let cam = [t[0] as i32, (t[1] + sector * 3.0) as i32, (t[2] + sector * 4.4) as i32];
+    let t = [
+        (c[0] as f32 + 1.5) * sector,
+        y,
+        (c[1] as f32 + 1.5) * sector,
+    ];
+    let cam = [
+        t[0] as i32,
+        (t[1] + sector * 3.0) as i32,
+        (t[2] + sector * 4.4) as i32,
+    ];
     rig.ws.camera_rig.mode = ViewportCameraMode::Free;
     rig.ws.camera_rig.free_initialized = true;
     rig.ws.camera_rig.free_position = cam;
@@ -176,7 +186,10 @@ fn floor_cells(rig: &WindowRig) -> Vec<(usize, [i32; 2])> {
         let mut cells = Vec::new();
         for z in 0..room.depth {
             for x in 0..room.width {
-                if room.sector(x, z).is_some_and(|s| s.ground_floor().is_some()) {
+                if room
+                    .sector(x, z)
+                    .is_some_and(|s| s.ground_floor().is_some())
+                {
                     cells.push((ri, [room.origin[0] + x as i32, room.origin[1] + z as i32]));
                 }
             }
@@ -191,16 +204,19 @@ fn floor_cells(rig: &WindowRig) -> Vec<(usize, [i32; 2])> {
 /// A 3x2 block of floor cells near the middle of the biggest room: (room,
 /// top-left cell).
 pub(super) fn floor_block(rig: &WindowRig) -> (usize, [i32; 2]) {
-    block(rig, 4, 3).or_else(|| block(rig, 3, 2)).expect("a 3x2 block of floor")
+    block(rig, 4, 3)
+        .or_else(|| block(rig, 3, 2))
+        .expect("a 3x2 block of floor")
 }
 
 fn block(rig: &WindowRig, w: i32, h: i32) -> Option<(usize, [i32; 2])> {
     let cells = floor_cells(rig);
     let has = |room: usize, c: [i32; 2]| cells.contains(&(room, c));
-    let (min_x, max_x, min_z, max_z) = cells.iter().fold(
-        (i32::MAX, i32::MIN, i32::MAX, i32::MIN),
-        |a, (_, c)| (a.0.min(c[0]), a.1.max(c[0]), a.2.min(c[1]), a.3.max(c[1])),
-    );
+    let (min_x, max_x, min_z, max_z) = cells
+        .iter()
+        .fold((i32::MAX, i32::MIN, i32::MAX, i32::MIN), |a, (_, c)| {
+            (a.0.min(c[0]), a.1.max(c[0]), a.2.min(c[1]), a.3.max(c[1]))
+        });
     let centre = [(min_x + max_x) / 2, (min_z + max_z) / 2];
     let mut best = None;
     let mut best_d = i32::MAX;
@@ -317,7 +333,11 @@ pub(super) fn said(rig: &WindowRig) -> String {
         let _ = write!(out, "hint[{}]", hint.chars().take(110).collect::<String>());
     }
     if !status.is_empty() {
-        let _ = write!(out, " status[{}]", status.chars().take(110).collect::<String>());
+        let _ = write!(
+            out,
+            " status[{}]",
+            status.chars().take(110).collect::<String>()
+        );
     }
     out
 }
@@ -409,7 +429,12 @@ pub(super) fn options_line(rig: &WindowRig) -> String {
         .into_iter()
         .filter(|(_, r)| r.center().y > top && r.center().y < bottom && r.width() > 0.0)
         .collect();
-    items.sort_by(|a, b| a.1.min.x.partial_cmp(&b.1.min.x).unwrap_or(std::cmp::Ordering::Equal));
+    items.sort_by(|a, b| {
+        a.1.min
+            .x
+            .partial_cmp(&b.1.min.x)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     items
         .into_iter()
         .map(|(t, _)| t.trim().to_string())
@@ -440,9 +465,16 @@ pub(super) fn cell_px3d(rig: &WindowRig, c: [i32; 2]) -> Option<Pos2> {
     let r = &world.rooms[room];
     let sector = world.scale.to_editor(1024) as f32;
     let [lx, lz] = r.local(base).unwrap();
-    let h = r.sector(lx, lz).and_then(|s| s.ground_floor()).map_or(0, |f| f.heights[0]);
+    let h = r
+        .sector(lx, lz)
+        .and_then(|s| s.ground_floor())
+        .map_or(0, |f| f.heights[0]);
     let y = crate::grid_tools::view::editor_y(world, r.y_offset, h);
-    let p = [(c[0] as f32 + 0.5) * sector, y, (c[1] as f32 + 0.5) * sector];
+    let p = [
+        (c[0] as f32 + 0.5) * sector,
+        y,
+        (c[1] as f32 + 0.5) * sector,
+    ];
     let camera = rig.ws.viewport_3d_camera();
     let rect = rig.ws.last_persp_viewport_rect;
     crate::grid_tools::view::project_point(camera, rect, p).map(|(p, _)| p)
@@ -467,7 +499,12 @@ pub(super) enum Source {
 /// Make a region the way `source` does, in the current view, then press in
 /// the middle of it and drag up for the amount. Returns false when the view
 /// has no spot to do it on.
-pub(super) fn region_then_amount(rig: &mut WindowRig, source: Source, in_plan: bool, tool: GridTool) -> bool {
+pub(super) fn region_then_amount(
+    rig: &mut WindowRig,
+    source: Source,
+    in_plan: bool,
+    tool: GridTool,
+) -> bool {
     let (_, bc) = floor_block(rig);
     let at = |rig: &WindowRig, c: [i32; 2]| {
         if in_plan {
@@ -551,12 +588,10 @@ pub(super) fn region_then_amount(rig: &mut WindowRig, source: Source, in_plan: b
         Source::Ring => {
             let c = bc;
             let mut ring = [Pos2::ZERO; 4];
-            for (slot, cell) in ring.iter_mut().zip([
-                c,
-                [c[0] + 3, c[1]],
-                [c[0] + 3, c[1] + 2],
-                [c[0], c[1] + 2],
-            ]) {
+            for (slot, cell) in
+                ring.iter_mut()
+                    .zip([c, [c[0] + 3, c[1]], [c[0] + 3, c[1] + 2], [c[0], c[1] + 2]])
+            {
                 match at(rig, cell) {
                     Some(p) => *slot = p,
                     None => return false,
@@ -661,10 +696,8 @@ fn sources_matrix() {
                         match res {
                             _ if !chosen => "no option button for this source".to_string(),
                             _ if !spot => "no floor spot found (not verified)".to_string(),
-                            Some(o) => format!(
-                                "doc={} steps={} {}",
-                                o.changed, o.history_steps, o.said
-                            ),
+                            Some(o) =>
+                                format!("doc={} steps={} {}", o.changed, o.history_steps, o.said),
                             None => "not-started".to_string(),
                         }
                     );
@@ -812,7 +845,10 @@ fn g_drag_cells(rig: &mut WindowRig) {
 }
 fn g_drag_line(rig: &mut WindowRig) {
     let (_, c) = floor_block(rig);
-    rig.drag(plan_px(rig, [c[0], c[1] + 1]), plan_px(rig, [c[0] + 3, c[1] + 1]));
+    rig.drag(
+        plan_px(rig, [c[0], c[1] + 1]),
+        plan_px(rig, [c[0] + 3, c[1] + 1]),
+    );
 }
 fn g_drag_cells_then_up(rig: &mut WindowRig) {
     let (_, c) = floor_block(rig);
@@ -822,18 +858,57 @@ fn g_drag_cells_then_up(rig: &mut WindowRig) {
 }
 
 const GESTURES: [Gesture; 10] = [
-    Gesture { name: "click-floor", view: "3d", f: g_click_floor },
-    Gesture { name: "drag-floor", view: "3d", f: g_drag_floor },
-    Gesture { name: "drag-floor-then-up", view: "3d", f: g_drag_floor_then_up },
-    Gesture { name: "drag-wall", view: "3d", f: g_drag_wall },
-    Gesture { name: "click-cell", view: "plan", f: g_click_cell },
-    Gesture { name: "drag-cells", view: "plan", f: g_drag_cells },
-    Gesture { name: "drag-line", view: "plan", f: g_drag_line },
-    Gesture { name: "esc-mid-drag", view: "plan", f: g_esc_cells },
-    Gesture { name: "esc-mid-drag", view: "3d", f: g_esc_floor },
-    Gesture { name: "drag-cells-then-up", view: "plan", f: g_drag_cells_then_up },
+    Gesture {
+        name: "click-floor",
+        view: "3d",
+        f: g_click_floor,
+    },
+    Gesture {
+        name: "drag-floor",
+        view: "3d",
+        f: g_drag_floor,
+    },
+    Gesture {
+        name: "drag-floor-then-up",
+        view: "3d",
+        f: g_drag_floor_then_up,
+    },
+    Gesture {
+        name: "drag-wall",
+        view: "3d",
+        f: g_drag_wall,
+    },
+    Gesture {
+        name: "click-cell",
+        view: "plan",
+        f: g_click_cell,
+    },
+    Gesture {
+        name: "drag-cells",
+        view: "plan",
+        f: g_drag_cells,
+    },
+    Gesture {
+        name: "drag-line",
+        view: "plan",
+        f: g_drag_line,
+    },
+    Gesture {
+        name: "esc-mid-drag",
+        view: "plan",
+        f: g_esc_cells,
+    },
+    Gesture {
+        name: "esc-mid-drag",
+        view: "3d",
+        f: g_esc_floor,
+    },
+    Gesture {
+        name: "drag-cells-then-up",
+        view: "plan",
+        f: g_drag_cells_then_up,
+    },
 ];
-
 
 // ---------------------------------------------------------------------
 // The rules the audit showed the editor must keep.
@@ -944,7 +1019,12 @@ fn spiral_press_drag_on_the_floor_builds_a_spiral() {
             } else {
                 persp(rig);
             }
-            assert!(region_then_amount(rig, Source::Marquee, in_plan, GridTool::Spiral));
+            assert!(region_then_amount(
+                rig,
+                Source::Marquee,
+                in_plan,
+                GridTool::Spiral
+            ));
         })
         .unwrap();
         assert!(o.changed, "{}", o.said);
@@ -984,7 +1064,10 @@ fn no_tool_ends_a_gesture_silently() {
         let base = rig.ws.project.clone();
         for tool in GridTool::ALL {
             for view in ["3d", "plan"] {
-                for g in GESTURES.iter().filter(|g| g.view == view && !g.name.starts_with("esc")) {
+                for g in GESTURES
+                    .iter()
+                    .filter(|g| g.view == view && !g.name.starts_with("esc"))
+                {
                     let mut ran = true;
                     let (mut hint0, mut edit0) = (String::new(), String::new());
                     let o = run(&mut rig, &base, tool, Start::Strip, |rig| {
@@ -1011,8 +1094,8 @@ fn no_tool_ends_a_gesture_silently() {
                     let spoke = !rig.ws.build_hint().is_empty() && rig.ws.build_hint() != hint0
                         || !rig.ws.edit_hint().is_empty() && rig.ws.edit_hint() != edit0
                         || !status.is_empty()
-                        && !status.starts_with("Tool:")
-                        && !status.starts_with("View:");
+                            && !status.starts_with("Tool:")
+                            && !status.starts_with("View:");
                     if !(o.changed || o.picked_changed || spoke) {
                         silent.push(format!(
                             "{} {} {}:{} -> status {:?}",
@@ -1029,7 +1112,6 @@ fn no_tool_ends_a_gesture_silently() {
     }
     assert!(silent.is_empty(), "{}", silent.join("\n"));
 }
-
 
 /// Every catalog tool starts from its strip button, from the search, and
 /// from its key when it has one (the strip's menus included).

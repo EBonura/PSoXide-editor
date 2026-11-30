@@ -316,39 +316,7 @@ fn zoom_label(q8: i16) -> &'static str {
     }
 }
 
-impl EditorWorkspace {
-    /// Step the scale of the selected faces (and planes) a preset up or down,
-    /// each from its own size. One undo step.
-    pub(crate) fn zoom_selection(&mut self, delta: i8) -> bool {
-        self.retain_valid_planes();
-        let Some(world) = self.project.active_scene().world.grid() else {
-            return false;
-        };
-        let faces = self.grid.selection.faces(world);
-        let planes = self.grid.plane_sel.clone();
-        if faces.is_empty() && planes.is_empty() {
-            return false;
-        }
-        let before = self.project.clone();
-        let Some(world) = self.project.active_scene_mut().world.grid_mut() else {
-            return false;
-        };
-        let op = UvOp::StepZoom(delta);
-        let mut changed = false;
-        for face in &faces {
-            changed |= psxed_project::grid::edit::edit_uv(world, *face, None, op);
-        }
-        for id in planes {
-            changed |= psxed_project::grid::edit::edit_plane_uv(world, id, op);
-        }
-        if changed {
-            self.history.record(before);
-            self.status = "Scaled the selection a step".to_string();
-            self.grid_changed();
-        }
-        true
-    }
-}
+impl EditorWorkspace {}
 
 /// A tile count without trailing zeros.
 fn trim(value: f32) -> String {

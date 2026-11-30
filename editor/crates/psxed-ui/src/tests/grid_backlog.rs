@@ -47,7 +47,7 @@ fn the_cells_tool_offers_no_button_that_can_never_act() {
 fn the_select_tool_subdivides_the_cells_it_picked() {
     let mut rig = WindowRig::new();
     rig.ws.grid.walls_prompt_dismissed.insert(0);
-    rig.ws.apply_grid_pose("view=3d;tool=select").unwrap();
+    rig.ws.apply_grid_pose("view=3d;tool=edit").unwrap();
     let before = rig.world().rooms[0].leaf_count();
     let (key, _) = rig.world().rooms[0].leaves().next().unwrap();
     let (lo, _) = key.sector_range();
@@ -143,7 +143,7 @@ fn painting_a_wall_in_the_plan_paints_its_bands_and_says_so() {
 #[test]
 fn the_palette_over_a_picked_wall_reaches_its_bands_too() {
     let (mut rig, [_, _, paint]) = banded_plan();
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     rig.ws
         .grid
         .selection
@@ -198,9 +198,9 @@ fn floor_of(cell: [i32; 2]) -> GridElement {
 fn the_select_box_ignores_floors_hidden_behind_a_block() {
     // The control: the same box on a hall with no block takes the floor.
     let mut open = hall_with_a_block(false);
-    open.tool(GridTool::Select);
+    open.tool(GridTool::Edit);
     let (a, b) = box_over_hidden_floor_and_block(&open);
-    open.drag(a, b);
+    open.drag_with(a, b, egui::Modifiers::SHIFT);
     assert!(
         open.ws.grid.selection.items().contains(&floor_of([2, 3])),
         "the box must cover the floor: {}",
@@ -208,9 +208,9 @@ fn the_select_box_ignores_floors_hidden_behind_a_block() {
     );
     // With the block in front the floor is behind it.
     let mut rig = hall_with_a_block(true);
-    rig.tool(GridTool::Select);
+    rig.tool(GridTool::Edit);
     let (a, b) = box_over_hidden_floor_and_block(&rig);
-    rig.drag(a, b);
+    rig.drag_with(a, b, egui::Modifiers::SHIFT);
     let picked = rig.ws.grid.selection.items();
     assert!(picked.contains(&floor_of([2, 5])), "{}", rig.ws.status);
     assert!(
@@ -223,7 +223,7 @@ fn the_select_box_ignores_floors_hidden_behind_a_block() {
 #[test]
 fn the_extrude_box_ignores_floors_hidden_behind_a_block() {
     let mut rig = hall_with_a_block(true);
-    rig.tool(GridTool::Extrude);
+    rig.tool(GridTool::Raise);
     let (a, b) = box_over_hidden_floor_and_block(&rig);
     // A Shift-drag that starts on a visible floor picks floors; it ends past
     // the block, so the box holds the hidden floor and the block's top.

@@ -78,8 +78,9 @@ pub(super) fn ring_from_region(ws: &mut EditorWorkspace, region: &Region) {
     if w.max(d) < 3 || w.min(d) < 2 {
         ws.grid.verb.region = None;
         ws.grid.verb.stairs_path.clear();
-        ws.status = "A spiral winds round a ring of sectors: drag a rectangle at least 3 by 2 sectors"
-            .to_string();
+        ws.status =
+            "A spiral winds round a ring of sectors: drag a rectangle at least 3 by 2 sectors"
+                .to_string();
         return;
     }
     let corners = [

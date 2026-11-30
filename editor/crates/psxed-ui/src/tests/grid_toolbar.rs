@@ -26,7 +26,7 @@ fn toolbar_captures() {
             } else {
                 WindowRig::starter(size)
             };
-            rig.ws.apply_grid_pose("view=3d;tool=select").unwrap();
+            rig.ws.apply_grid_pose("view=3d;tool=edit").unwrap();
             for _ in 0..4 {
                 rig.frame(vec![]);
             }
@@ -38,11 +38,11 @@ fn toolbar_captures() {
     }
     // The narrowest window the tool row must fit.
     let mut rig = WindowRig::with_size(Vec2::new(1280.0, 819.0));
-    rig.ws.apply_grid_pose("view=3d;tool=select").unwrap();
+    rig.ws.apply_grid_pose("view=3d;tool=edit").unwrap();
     frames(&mut rig, 4);
     rig.capture(&dir.join(format!("dp-world-1280x819-{label}.png")));
     // The options bar for a tool with a short and one with a long list.
-    for (tool, name) in [(GridTool::Floor, "floor"), (GridTool::Extrude, "raise")] {
+    for (tool, name) in [(GridTool::Floor, "floor"), (GridTool::Raise, "raise")] {
         let mut rig = WindowRig::new();
         rig.ws.apply_grid_pose("view=3d").unwrap();
         rig.ws.set_grid_tool(tool);
@@ -61,7 +61,7 @@ fn toolbar_captures() {
         rig.capture(&dir.join(format!("workspace-{name}-1456x819-{label}.png")));
     }
     let mut rig = WindowRig::new();
-    rig.ws.apply_grid_pose("view=3d;tool=select").unwrap();
+    rig.ws.apply_grid_pose("view=3d;tool=edit").unwrap();
     frames(&mut rig, 4);
     header_click(&mut rig, "Overlays");
     rig.capture(&dir.join(format!("menu-overlays-1456x819-{label}.png")));
@@ -416,7 +416,10 @@ fn the_strip_is_one_row_of_the_essential_tools_then_place_and_more() {
         let mut last = f32::MIN;
         for name in names {
             let at = find(name);
-            assert!((at.center().y - row).abs() < 2.0, "{width}: {name} left the row");
+            assert!(
+                (at.center().y - row).abs() < 2.0,
+                "{width}: {name} left the row"
+            );
             assert!(at.min.x > last, "{width}: {name} out of order");
             assert!(at.max.x < width - 6.0, "{width}: {name} is clipped");
             last = at.min.x;
@@ -448,10 +451,10 @@ fn every_tool_is_reached_from_the_strip_and_place_sets_the_kind() {
     for width in [1280.0, 1920.0] {
         let mut rig = WindowRig::with_size(Vec2::new(width, 819.0));
         for tool in GridTool::ALL.into_iter().filter(|t| *t != GridTool::Place) {
-            rig.ws.set_grid_tool(if tool == GridTool::Select {
+            rig.ws.set_grid_tool(if tool == GridTool::Edit {
                 GridTool::Floor
             } else {
-                GridTool::Select
+                GridTool::Edit
             });
             frames(&mut rig, 2);
             assert!(
@@ -474,10 +477,10 @@ fn every_tool_key_still_works() {
     let mut rig = WindowRig::new();
     for tool in GridTool::ALL.into_iter().filter(|t| t.has_key()) {
         // From a tool the key does not belong to.
-        rig.ws.set_grid_tool(if tool == GridTool::Select {
+        rig.ws.set_grid_tool(if tool == GridTool::Edit {
             GridTool::Floor
         } else {
-            GridTool::Select
+            GridTool::Edit
         });
         frames(&mut rig, 2);
         press_key(&mut rig, tool.key(), tool.shift());
@@ -739,7 +742,7 @@ fn the_viewport_is_the_same_rectangle_for_every_tool() {
         for (state, pose) in tool_states() {
             let mut rig = WindowRig::starter(Vec2::new(1456.0, 819.0));
             rig.ws
-                .apply_grid_pose(&format!("{view};tool=select;{pose}"))
+                .apply_grid_pose(&format!("{view};tool=edit;{pose}"))
                 .unwrap();
             frames(&mut rig, 4);
             let baseline = viewport_rects(&rig);
@@ -820,7 +823,7 @@ fn the_status_bar_shows_the_hints_of_every_tool_and_the_options_bar_never_does()
     for (tool, hint) in [
         (GridTool::Split, "flips its diagonal"),
         (GridTool::Floor, "Drag rectangle"),
-        (GridTool::Select, "Click pick"),
+        (GridTool::Edit, "Hover shows the drag"),
     ] {
         rig.ws.set_grid_tool(tool);
         frames(&mut rig, 3);
@@ -917,7 +920,7 @@ fn the_arrow_scrolls_to_the_options_that_did_not_fit() {
     // the bar, so it is answered ("Not now") first.
     rig.ws.grid.walls_prompt_dismissed.insert(0);
     rig.ws.apply_grid_pose("view=3d").unwrap();
-    rig.ws.set_grid_tool(GridTool::Extrude);
+    rig.ws.set_grid_tool(GridTool::Raise);
     frames(&mut rig, 3);
     let apply = |rig: &WindowRig| {
         options_texts(rig)
@@ -1023,6 +1026,9 @@ fn an_actor_click_with_none_picked_says_to_pick_one_and_opens_the_library() {
         );
     }
     assert_eq!(rig.ws.project.active_scene().nodes().len(), nodes);
-    assert_eq!(rig.ws.grid.library_tab, crate::grid_tools::LibraryTab::Actors);
+    assert_eq!(
+        rig.ws.grid.library_tab,
+        crate::grid_tools::LibraryTab::Actors
+    );
     assert!(rig.find("Light Enemy").is_some(), "the actors are listed");
 }

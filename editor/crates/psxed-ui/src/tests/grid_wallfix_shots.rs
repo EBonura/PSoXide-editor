@@ -209,7 +209,7 @@ fn merge_captures() {
             .insert_line(0, Anchor::Abs(1536))));
     }
     rig.ws.grid_changed();
-    rig.ws.set_grid_tool(GridTool::Select);
+    rig.ws.set_grid_tool(GridTool::Edit);
     rig.ws.grid.selection.set([
         GridElement::Band {
             face: wall,
@@ -234,7 +234,7 @@ fn merge_captures() {
             .unwrap();
     }
     rig.ws.grid_changed();
-    rig.ws.set_grid_tool(GridTool::Select);
+    rig.ws.set_grid_tool(GridTool::Edit);
     rig.ws.grid.selection.set([GridElement::Cell {
         room: 1,
         cell: [10, 2],

@@ -50,6 +50,37 @@ pub(super) fn mesh_over(ws: &EditorWorkspace, ptr: &GridPointer, hit: &Hit) -> O
     ws.mesh_in_front(ptr)
 }
 
+/// The piece a click means, where there are pieces: one triangle of a floor or
+/// ceiling that is cracked, voided or carries two materials (Alt names the
+/// triangle of a plain one too), one band of a banded wall, or one cell of a
+/// sector the Cells tool divided. The Inspector, Paint and Delete then act on
+/// that piece alone.
+pub(super) fn finer_pick(
+    ws: &EditorWorkspace,
+    ptr: &GridPointer,
+    hit: &Hit,
+) -> Option<Vec<GridElement>> {
+    if !matches!(
+        hit.target,
+        Target::Surface(_) | Target::Wall(..) | Target::WallEdge(..)
+    ) {
+        return None;
+    }
+    ws.grid_pick_for_select(ptr, super::super::pick::PickLevel::Face)
+        .filter(|picked| match picked.first() {
+            Some(GridElement::Triangle { .. } | GridElement::Band { .. }) => true,
+            // A cell finer than a sector (the Cells tool divided it) is
+            // picked whole: every face of that one cell.
+            Some(GridElement::Face(first)) => {
+                first.leaf.level > 2
+                    && picked
+                        .iter()
+                        .all(|e| matches!(e, GridElement::Face(f) if f.leaf == first.leaf))
+            }
+            _ => false,
+        })
+}
+
 /// A click.
 pub(super) fn click(ws: &mut EditorWorkspace, ptr: &GridPointer) {
     let now = Instant::now();
@@ -76,13 +107,13 @@ pub(super) fn click(ws: &mut EditorWorkspace, ptr: &GridPointer) {
         select_group(ws, &hit);
         return;
     }
-    let Some(world) = ws.project.active_scene().world.grid() else {
-        return;
-    };
-    let picked = hit.target.elements();
+    let picked = finer_pick(ws, ptr, &hit).unwrap_or_else(|| hit.target.elements());
     if picked.is_empty() {
         return;
     }
+    let Some(world) = ws.project.active_scene().world.grid() else {
+        return;
+    };
     if ptr.command() {
         for element in picked {
             ws.grid.selection.toggle(element);

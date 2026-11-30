@@ -29,7 +29,7 @@ fn choosing_in_the_material_tab_dock_does_not_repaint_selected_faces() {
     let (project, a, b) = two_materials();
     let mut ws = EditorWorkspace::with_project(test_temp_dir("leftover-mat-pick"), project);
     ws.grid.material = Some(b);
-    ws.apply_grid_pose("tool=select;select=floors:0,0:1,1")
+    ws.apply_grid_pose("tool=edit;select=floors:0,0:1,1")
         .unwrap();
     let before = ws.project.clone();
     ws.active_workspace = WorkspaceView::Material;

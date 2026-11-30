@@ -9,37 +9,38 @@ use super::*;
 /// One tool's keys and gestures, `(gesture, what it does)` rows.
 type Rows = &'static [(&'static str, &'static str)];
 
-const SELECT: Rows = &[
-    ("Click", "Pick the vertex, edge or face under the pointer"),
+const EDIT: Rows = &[
+    ("Hover", "The hint bar names what a drag would do on what is under the pointer"),
+    ("Drag a floor or ceiling", "Raise or lower it as one block (256 units, Alt for 64)"),
+    ("Drag an edge, a corner", "Slope from the far edge; lift the corner"),
+    ("Drag a wall, the arrow above a selected wall", "Push the room out or in a sector a step; slide the wall up or down"),
+    ("Click", "Select the face, edge or corner under the pointer"),
     (
-        "Click again, same spot (Top view)",
-        "Take the next thing under it: plane, then the sector (Paint and Diagonal go on to the ceiling)",
+        "Click a cracked or two-material floor, Alt+click any floor",
+        "Select one triangle of it; a drag then lifts that triangle alone and the surface becomes split-level",
     ),
+    ("Click a banded wall", "Select one band of it"),
     ("Shift+click", "Extend to a range"),
     ("Ctrl/Cmd+click", "Toggle one element in the selection"),
-    ("Drag", "Box select"),
-    (
-        "Shift+drag",
-        "Raise or lower the selected corners (256 units, Alt for 64)",
-    ),
+    ("Double click", "The room's whole floor or ceiling, or the wall's whole run"),
+    ("Shift+drag, or a drag from empty space", "Box select"),
+    ("M, then drag", "Move the selection sideways in whole sectors with what stands on it"),
+    ("Type a number, Enter", "Raise or lower the selection by exactly that many clicks"),
+    ("R", "Repeat the last action on the selection"),
+    ("L", "Weld or unweld: with Weld on, corners that share a position move together (off by default)"),
+    ("PgUp / PgDn, ] / [", "Nudge the selection a click; Shift for a fine step"),
     ("Delete", "Delete the selected faces"),
     (
         "Shift+M",
-        "Merge: join two neighbouring picked bands of a wall back into one (the first picked keeps its material), or the picked cells of a split sector back into the whole cell",
+        "Merge: join two neighbouring picked bands of a wall back into one (the first picked keeps its material), or the picked cells of a split sector",
     ),
     (
         "Subdivide cells (option row)",
         "Split the picked cells into four finer ones, as far as the Cells tool's Subdivide to says",
     ),
     ("Ctrl/Cmd+A", "Select everything in the room"),
-    (
-        "- and =",
-        "Scale the selected faces' texture a step down or up (0.25x to 4x); the Inspector's Tiling has a button for each",
-    ),
-    (
-        "Ctrl/Cmd+D",
-        "Copy the selection onto the pointer (nodes, mesh, planes, cells with what stands on them); click drops, Up/Down lift, Esc cancels",
-    ),
+    ("Ctrl/Cmd+C, Ctrl/Cmd+V", "Copy and paste the selected faces"),
+    ("Right click", "A menu for what is under the pointer, with Play from here"),
 ];
 const FLOOR: Rows = &[
     ("Drag", "Create a rectangle of floor; the room grows to fit"),
@@ -116,19 +117,6 @@ const MESH: Rows = &[
     (
         "Shift+N",
         "The Mesh tool's key: N alone is the Plane tool",
-    ),
-];
-const HEIGHT: Rows = &[
-    ("Drag", "Raise or lower a vertex, edge or face"),
-    ("Alt", "Fine step (64 units instead of 256)"),
-    (
-        "Alt+drag a floor or ceiling face",
-        "Move one triangle of it: the surface becomes split-level and a diagonal wall shows between the halves live; Shift is the fine step in this gesture, Esc undoes it",
-    ),
-    ("L", "Weld or unweld: with Weld on, corners that share a position move together (off by default)"),
-    (
-        "PgUp / PgDn, ] / [",
-        "Nudge the selection a click; Shift for a fine step",
     ),
 ];
 const PAINT: Rows = &[
@@ -502,7 +490,7 @@ impl EditorWorkspace {
         let mut open = true;
         let title = |tool: GridTool| format!("{} ({})", tool.label(), tool.key_label());
         let sections: Vec<(String, Rows)> = vec![
-            (title(GridTool::Select), SELECT),
+            (title(GridTool::Edit), EDIT),
             (
                 format!(
                     "{} and {}",
@@ -514,10 +502,9 @@ impl EditorWorkspace {
             (title(GridTool::Wall), WALL),
             (title(GridTool::Plane), PLANE),
             (title(GridTool::Mesh), MESH),
-            (title(GridTool::Height), HEIGHT),
             (title(GridTool::Paint), PAINT),
             (title(GridTool::Bands), BANDS),
-            (title(GridTool::Extrude), EXTRUDE),
+            (title(GridTool::Raise), EXTRUDE),
             (title(GridTool::Ramp), RAMP),
             (title(GridTool::Stairs), STAIRS),
             (title(GridTool::Spiral), SPIRAL),
