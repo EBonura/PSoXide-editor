@@ -266,8 +266,9 @@ fn a_push_that_cannot_be_made_is_refused_with_the_reason_and_changes_nothing() {
         json!({"surface": "wall", "wall": {"cell": [2, 2], "edge": "north"}}),
     );
     assert!(why.contains("no wall") || why.contains("none"), "{why}");
-    // Cells of several sizes: whole sectors only.
-    c.ok("grid_subdivide", json!({"from": [4, 4]}));
+    // Finer cells where the push reaches (beside the wall's sector): whole
+    // sectors only. Finer cells elsewhere in the room would not matter.
+    c.ok("grid_subdivide", json!({"from": [3, 0]}));
     let before = c
         .ok("grid_heights", json!({"from": [0, -2], "to": [5, 5]}))
         .text;
@@ -275,7 +276,7 @@ fn a_push_that_cannot_be_made_is_refused_with_the_reason_and_changes_nothing() {
         &mut c,
         json!({"surface": "wall", "wall": north(2), "steps": 1}),
     );
-    assert!(why.contains("several sizes"), "{why}");
+    assert!(why.contains("whole sectors only"), "{why}");
     let after = c
         .ok("grid_heights", json!({"from": [0, -2], "to": [5, 5]}))
         .text;
