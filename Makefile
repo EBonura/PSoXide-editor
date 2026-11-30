@@ -12,7 +12,7 @@
 # SDK and engine examples are compiled individually with explicit PSX
 # cargo flags from this Makefile.
 
-.PHONY: help check test canaries fmt fmt-check lint lint-policy-guard runtime-numeric-guard clean clean-guest-stage run run-fast run-live run-release editor-ui-screenshot ui-screens ui-bless preview-golden pgo web web-bundle web-stage-disc itch-web validate validate-repeat validate-bless \
+.PHONY: help check test test-all canaries fmt fmt-check lint lint-policy-guard runtime-numeric-guard clean clean-guest-stage run run-fast run-live run-release editor-ui-screenshot ui-screens ui-bless preview-golden pgo web web-bundle web-stage-disc itch-web validate validate-repeat validate-bless \
         test-sdk \
         psxed assets \
 	examples hello-tri hello-tri-disc hello-input hello-input-disc hello-ot hello-ot-disc \
@@ -44,7 +44,8 @@ help:
 	@echo ""
 	@echo "  Emulator / host:"
 	@echo "    make check        - cargo check on all workspaces and tools"
-	@echo "    make test         - fast unit tests (all workspaces/tools, excludes canaries)"
+	@echo "    make test         - the editor's own tests (UI, MCP server, preview, psxed-project)"
+	@echo "    make test-all     - every crate of the workspace, the SDK's and the emulator's included"
 	@echo "    make canaries     - commercial-game canary tests (Milestones D-K)"
 	@echo "    make fmt          - format all code"
 	@echo "    make lint         - clippy -D warnings"
@@ -271,7 +272,17 @@ CHECK_FEATURES := emulator-core/trace-cop2,emulator-core/trace-mmio,emulator-cor
 check:
 	cargo check $(CARGO_FLAGS) --workspace --features $(CHECK_FEATURES)
 
+# The editor's own tests: its UI, its MCP server, the modules it adds to the
+# frontend, and psxed-project (an SDK crate whose fixtures are this
+# repository's levels). The SDK's and the emulator's other crates are tested
+# in their own repositories; `make test-all` runs them here as well, which is
+# worth doing after a pin change.
+EDITOR_FRONTEND_TESTS := editor_preview editor_textures editor_assets embedded_playtest playtest_disc
 test:
+	cargo test -p psxed-ui -p psxed-mcp -p psxed-project
+	cargo test -p psoxide-emulator --features editor -- $(EDITOR_FRONTEND_TESTS)
+
+test-all:
 	cargo test --workspace --features psoxide-emulator/editor
 
 canaries:
@@ -1030,7 +1041,7 @@ verify-components:
 material-audit:
 	@[ -x "$(XTASK)" ] || $(SDK_INSTALL) xtask
 	"$(XTASK)" material-audit --repo "$(CURDIR)" $(MATERIAL_AUDIT_ARGS)
-check test fmt lint run run-fast run-live run-release psxed cook-playtest build-editor-playtest: | bootstrap
+check test test-all fmt lint run run-fast run-live run-release psxed cook-playtest build-editor-playtest: | bootstrap
 
 .PHONY: cortex-ignition-v1-preburn-streaming-guard
 cortex-ignition-v1-preburn-streaming-guard: cortex-ignition-v1-preburn-internal cortex-ignition-v1-preburn-cdda-audio
