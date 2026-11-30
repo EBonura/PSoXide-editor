@@ -234,7 +234,11 @@ pub(super) fn describe(spec: &Spec) -> (String, Option<String>) {
             "slide the wall, keeping its height".to_string(),
             Some("the floor and the ceiling stay".to_string()),
         ),
-        Kind::Push => ("push the room out or in, a sector a step".to_string(), None),
+        Kind::Push => (
+            "push this wall out or in, a sector a step (double-click picks the whole wall)"
+                .to_string(),
+            None,
+        ),
     }
 }
 

@@ -145,24 +145,6 @@ impl EditorWorkspace {
             .world
             .grid()
             .map_or(0, |w| self.grid.selection.faces(w).len());
-        let text = match count {
-            0 => "No faces selected".to_string(),
-            1 => "1 face selected".to_string(),
-            n => format!("{n} faces selected"),
-        };
-        ui.label(RichText::new(text).color(STUDIO_TEXT_WEAK).size(11.0));
-        // What a pick can be joined or split into, and the gizmo of a picked
-        // object.
-        self.draw_merge_buttons(ui);
-        let node_selected = self.selection.selected_node != NodeId::ROOT
-            || self
-                .selection
-                .selected_nodes
-                .iter()
-                .any(|n| *n != NodeId::ROOT);
-        if node_selected {
-            self.draw_transform_gizmo_toolbar_controls(ui);
-        }
         let armed = self.grid.edit.move_armed;
         if ui
             .add_enabled(
@@ -213,6 +195,27 @@ impl EditorWorkspace {
             .clicked()
         {
             repeat_move::repeat(self);
+        }
+        // What depends on the pick comes last, so the controls before it
+        // stay where they are when the selection changes.
+        ui.separator();
+        let text = match count {
+            0 => "No faces selected".to_string(),
+            1 => "1 face selected".to_string(),
+            n => format!("{n} faces selected"),
+        };
+        ui.label(RichText::new(text).color(STUDIO_TEXT_WEAK).size(11.0));
+        // What a pick can be joined or split into, and the gizmo of a picked
+        // object.
+        self.draw_merge_buttons(ui);
+        let node_selected = self.selection.selected_node != NodeId::ROOT
+            || self
+                .selection
+                .selected_nodes
+                .iter()
+                .any(|n| *n != NodeId::ROOT);
+        if node_selected {
+            self.draw_transform_gizmo_toolbar_controls(ui);
         }
     }
 

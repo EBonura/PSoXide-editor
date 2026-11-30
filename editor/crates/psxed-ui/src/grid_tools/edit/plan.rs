@@ -287,7 +287,8 @@ impl PushPlan {
         match self.drag.apply(world, steps) {
             Ok(done) => Applied {
                 changed: steps != 0,
-                text: Some(done.describe(steps)),
+                // The shared words say "Extrude"; here it is a wall push.
+                text: Some(done.describe(steps).replacen("Extrude", "Wall pushed", 1)),
                 ..Applied::default()
             },
             Err(refusal) => Applied {

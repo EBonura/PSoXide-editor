@@ -449,14 +449,16 @@ impl EditorWorkspace {
                     {
                         toggle = true;
                     }
-                    if !bent {
-                        ui.label(
-                            RichText::new("(flat: no visible change)")
-                                .color(STUDIO_TEXT_WEAK)
-                                .size(10.0),
-                        );
-                    }
                 });
+                // On its own row: beside the button it wrapped a letter a
+                // line in a narrow Inspector.
+                if !bent {
+                    ui.label(
+                        RichText::new("Flat: flipping the diagonal changes nothing you can see")
+                            .color(STUDIO_TEXT_WEAK)
+                            .size(10.0),
+                    );
+                }
                 if mat_a != mat_b {
                     ui.label(
                         RichText::new(format!(

@@ -410,7 +410,7 @@ fn a_wall_body_pushes_the_room_out_a_sector() {
     let mut rig = edit_rig("edit-push", low_derived());
     let body = at(&rig, 2.5, 512.0 / S, 0.0);
     rig.move_to(body, egui::Modifiers::NONE);
-    assert!(hint(&rig).contains("push the room"), "{}", hint(&rig));
+    assert!(hint(&rig).contains("push this wall"), "{}", hint(&rig));
     rig.drag(body, at(&rig, 2.5, 512.0 / S, -1.0));
     assert!(heights(&rig, [2, -1]).is_some(), "{}", rig.ws.status);
 }
@@ -910,4 +910,29 @@ fn a_wall_push_goes_a_sector_for_a_sectors_travel_on_the_screen() {
             );
         }
     }
+}
+
+/// A drag on a wall pushes the piece under the pointer; after a double click
+/// picked the whole run, the same drag pushes the whole wall, and the status
+/// says so in the Edit tool's words.
+#[test]
+fn a_double_clicked_wall_pushes_out_whole() {
+    let mut rig = edit_rig("edit-push-run", low_derived());
+    let body = at(&rig, 2.5, 512.0 / S, 0.0);
+    rig.click(body);
+    rig.click(body);
+    assert_eq!(rig.ws.grid.selection.len(), 5, "{}", rig.ws.status);
+    rig.drag(body, at(&rig, 2.5, 512.0 / S, -1.0));
+    for x in 0..5 {
+        assert!(
+            heights(&rig, [x, -1]).is_some(),
+            "column {x}: {}",
+            rig.ws.status
+        );
+    }
+    assert!(
+        rig.ws.status.contains("Wall pushed out 1 sector"),
+        "{}",
+        rig.ws.status
+    );
 }
