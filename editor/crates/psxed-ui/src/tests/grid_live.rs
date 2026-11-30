@@ -709,15 +709,15 @@ fn no_pointer_gesture_changes_the_tool_unless_it_clicks_a_tool_button() {
             let b = Pos2::new(next() as f32 % 1456.0, next() as f32 % 819.0);
             // The tool buttons' neighbourhood, from the frame before the gesture.
             let near_a_button = |rig: &WindowRig, p: Pos2| {
-                // The Place kind chips choose the Place tool as well.
-                let chip = ["Light", "Prop", "Actor"]
+                // The Place and More menus choose tools as well.
+                let chip = ["Place", "More"]
                     .iter()
                     .filter_map(|l| rig.find(l))
                     .any(|c| (c.x - p.x).abs() < 60.0 && (c.y - p.y).abs() < 36.0);
-                // The Edit button stands just left of the Classic menu (the
-                // menu bar has an "Edit" of its own, which `find` meets first).
+                // The Edit button stands just left of Room (the menu bar has
+                // an "Edit" of its own, which `find` meets first).
                 let edit_button = rig
-                    .find("Classic")
+                    .find("Room")
                     .is_some_and(|c| (c.x - p.x).abs() < 140.0 && (c.y - p.y).abs() < 36.0);
                 chip || edit_button
                     || GridTool::ALL.iter().any(|t| {

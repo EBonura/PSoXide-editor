@@ -296,17 +296,9 @@ fn r_move_handle(v: View) -> Result<(), String> {
     rig.modifiers = egui::Modifiers::SHIFT;
     rig.drag(a, b);
     rig.modifiers = egui::Modifiers::NONE;
-    let view = if v.in_plan() {
-        crate::grid_tools::view::GridView::Top(ViewportTransform::from_focus(
-            rig.ws.last_orthographic_viewport_rect,
-            OrthographicView::Top,
-            [rig.ws.orthographic_focus[0], rig.ws.orthographic_focus[2]],
-            rig.ws.viewport_zoom,
-        ))
-    } else {
-        crate::grid_tools::view::GridView::Persp(rig.ws.last_persp_viewport_rect)
-    };
-    let h = crate::grid_tools::edit::move_handle_screen(&rig.ws, view).ok_or("no move handle")?;
+    crate::grid_tools::edit::arm_move(&mut rig.ws);
+    // From the middle of the selection, as a person would grab it.
+    let h = a + (b - a) * 0.5;
     let before = rig.ws.project.clone();
     for cols in [6, 7, 8, 9] {
         let target = h + (v.cell(&rig, [2 + cols, 2]) - v.cell(&rig, [2, 2]));
@@ -314,9 +306,11 @@ fn r_move_handle(v: View) -> Result<(), String> {
         if rig.ws.project != before {
             break;
         }
+        // A refused move ends the command: give it again.
+        crate::grid_tools::edit::arm_move(&mut rig.ws);
     }
     need(rig.ws.project != before, || {
-        format!("the handle moved nothing: {}", rig.ws.status)
+        format!("the move carried nothing: {}", rig.ws.status)
     })
 }
 

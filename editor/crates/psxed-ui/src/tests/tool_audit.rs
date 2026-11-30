@@ -10,7 +10,7 @@
 use super::grid_live::WindowRig;
 use super::grid_toolbar::{frames, press_key, text_in, texts};
 use super::*;
-use crate::grid_tools::{GridTool, CLASSIC, MORE_BUILD};
+use crate::grid_tools::GridTool;
 
 pub(super) const AUDIT_WINDOW: Vec2 = Vec2::new(1456.0, 819.0);
 
@@ -69,14 +69,42 @@ pub(super) fn park(rig: &mut WindowRig) {
     frames(rig, 2);
 }
 
-fn strip_click(rig: &mut WindowRig, label: &str) -> bool {
+/// Click a tool by its name as a person finds it: its button on the strip,
+/// or its line in the Place or the More menu.
+pub(super) fn strip_click(rig: &mut WindowRig, label: &str) -> bool {
     let band = band(rig);
-    let Some(r) = text_in(rig, band, label) else {
-        return false;
-    };
-    rig.click(r.center());
-    frames(rig, 2);
-    true
+    // The menu buttons themselves open a list: a tool is never behind them.
+    if !matches!(label, "Place" | "More") {
+        if let Some(r) = text_in(rig, band, label) {
+            rig.click(r.center());
+            frames(rig, 2);
+            return true;
+        }
+    }
+    for menu in ["Place", "More"] {
+        let Some(anchor) = text_in(rig, band, menu).map(|r| r.center()) else {
+            continue;
+        };
+        rig.click(anchor);
+        frames(rig, 2);
+        // A menu line reads "icon  name  key"; the menu opens under its button.
+        let entry = texts(rig).into_iter().find(|(t, r)| {
+            t.split("  ").nth(1) == Some(label)
+                && r.center().x > anchor.x - 40.0
+                && r.center().x < anchor.x + 640.0
+                && r.center().y > band.max.y
+                && r.center().y < band.max.y + 480.0
+        });
+        if let Some((_, r)) = entry {
+            rig.click(r.center());
+            frames(rig, 2);
+            return true;
+        }
+        // Not in this menu: close it again.
+        rig.click(anchor);
+        frames(rig, 2);
+    }
+    false
 }
 
 /// Activate `tool` with a start a person has; false when that start does not
@@ -85,34 +113,13 @@ pub(super) fn start(rig: &mut WindowRig, tool: GridTool, how: Start) -> bool {
     park(rig);
     match how {
         Start::Strip => {
-            if CLASSIC.contains(&tool) || MORE_BUILD.contains(&tool) {
-                let menu = if CLASSIC.contains(&tool) {
-                    "Classic"
-                } else {
-                    "More"
-                };
-                let anchor = text_in(rig, band(rig), menu).map(|r| r.center());
-                if !strip_click(rig, menu) {
-                    return false;
-                }
-                let anchor = anchor.unwrap_or(Pos2::ZERO);
-                // The menu opens under its button: only texts near it.
-                let entry = texts(rig).into_iter().find(|(t, r)| {
-                    t.contains(tool.label())
-                        && t.contains(tool.key_label())
-                        && t.len() > 3
-                        && (r.center().x - anchor.x).abs() < 160.0
-                        && r.center().y > anchor.y
-                        && r.center().y < anchor.y + 260.0
-                });
-                match entry {
-                    Some((_, r)) => {
-                        rig.click(r.center());
-                        frames(rig, 2);
-                    }
-                    None => return false,
-                }
-            } else if !strip_click(rig, tool.label()) {
+            // Place is reached by choosing a kind to put down.
+            let label = if tool == GridTool::Place {
+                "Light"
+            } else {
+                tool.label()
+            };
+            if !strip_click(rig, label) {
                 return false;
             }
         }

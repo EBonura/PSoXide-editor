@@ -3,7 +3,7 @@
 //! undo, all through clicks and keys.
 
 use super::grid_live::WindowRig;
-use super::grid_toolbar::{frames, press_key, text_in, texts};
+use super::grid_toolbar::{frames, press_key, texts};
 use super::tool_audit::*;
 use super::tool_edit_table::click_text_lowest;
 use super::tool_flows::*;
@@ -21,27 +21,11 @@ fn node_ids(rig: &WindowRig) -> Vec<NodeId> {
         .collect()
 }
 
-fn strip_band(rig: &WindowRig) -> Rect {
-    Rect::from_min_max(
-        Pos2::new(0.0, ACTION_BAR_COMPACT_HEIGHT),
-        Pos2::new(
-            rig.size.x,
-            ACTION_BAR_COMPACT_HEIGHT + crate::grid_tools::tool_strip_height(&rig.ctx),
-        ),
-    )
-}
-
-/// Click a chip or button of the strip by its name.
+/// Click a tool or a Place kind by its name, on the strip or in its menu.
 fn strip_click(rig: &mut WindowRig, label: &str) -> bool {
-    let band = strip_band(rig);
-    match text_in(rig, band, label) {
-        Some(r) => {
-            rig.click(r.center());
-            frames(rig, 3);
-            true
-        }
-        None => false,
-    }
+    let hit = super::tool_audit::strip_click(rig, label);
+    frames(rig, 1);
+    hit
 }
 
 /// Set the Y rotation of the selected object in the Inspector.

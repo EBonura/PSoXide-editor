@@ -73,6 +73,10 @@ fn show(ws: &mut EditorWorkspace, ui: &mut egui::Ui, hit: &Hit, spot: Option<[f3
         ws.after_grid_selection_changed();
         ui.close_menu();
     }
+    if repeat_move::can_move(ws) && ui.button("Move selection (M)").clicked() {
+        repeat_move::arm(ws);
+        ui.close_menu();
+    }
     if ui.button("Frame").clicked() {
         ws.grid.selection.set(hit.target.elements());
         ws.after_grid_selection_changed();

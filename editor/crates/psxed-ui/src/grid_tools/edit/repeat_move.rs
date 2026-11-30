@@ -5,9 +5,9 @@
 //! Cmd+D duplicates). It runs the last Edit action again on whatever is
 //! selected now, with the same amount.
 //!
-//! Move is a handle at the middle of the selection: drag it over the plan or
-//! the floor in whole sectors and the selection goes with everything that
-//! stands on it, through the SDK's move.
+//! Move is a command (M): once given, the next drag over the plan or the
+//! floor carries the selection in whole sectors with everything that stands
+//! on it, through the SDK's move. Without it a drag only raises or lowers.
 
 use super::spec::{self, Kind};
 use super::*;
@@ -149,48 +149,80 @@ fn movable(ws: &EditorWorkspace) -> Vec<FaceRef> {
     ws.grid.selection.faces(world)
 }
 
-/// Where the Move handle stands: the middle of the selection, on screen.
-pub(super) fn handle_position(ws: &EditorWorkspace, view: GridView) -> Option<(Pos2, [f32; 3])> {
-    let faces = movable(ws);
-    if faces.is_empty() || ws.grid.tool != GridTool::Edit {
-        return None;
-    }
-    let world = ws.project.active_scene().world.grid()?;
-    // At least one floor or ceiling: a lone wall has the arrow, not this.
-    if !faces
+/// Whether the selection holds something Move carries: a floor or a ceiling
+/// (a lone wall has its slide arrow).
+pub(super) fn can_move(ws: &EditorWorkspace) -> bool {
+    movable(ws)
         .iter()
         .any(|f| matches!(f.target, FaceTarget::Surface { .. }))
-    {
-        return None;
+}
+
+const ARMED_HINT: &str =
+    "Move: drag anywhere to carry the selection in whole sectors | Esc cancels";
+
+/// The Move command (M, the options bar, the context menu): the next drag
+/// carries the selection sideways. A drag is otherwise always a raise or a
+/// lower, so moving never happens by accident.
+pub(super) fn arm(ws: &mut EditorWorkspace) {
+    if !can_move(ws) {
+        ws.grid.edit.move_armed = false;
+        ws.status = "Move: select a floor or a ceiling first".to_string();
+        return;
     }
-    let (centre, half) = ws.grid_selection_bounds()?;
-    let _ = world;
-    let anchor = [centre[0], centre[1] + half[1], centre[2]];
-    match view {
-        GridView::Top(transform) => {
-            Some((transform.world_to_screen([anchor[0], anchor[2]]), anchor))
-        }
-        GridView::Persp(rect) => {
-            let (screen, _) = view::project_point(ws.viewport_3d_camera(), rect, anchor)?;
-            Some((screen, anchor))
-        }
+    ws.grid.edit.move_armed = true;
+    ws.grid.edit.hint = ARMED_HINT.to_string();
+    ws.status = ARMED_HINT.to_string();
+}
+
+/// Leave the Move command without moving.
+pub(super) fn disarm(ws: &mut EditorWorkspace) {
+    if std::mem::take(&mut ws.grid.edit.move_armed) {
+        ws.grid.edit.hint.clear();
     }
 }
 
-/// Start a Move when the press is on the handle.
+/// The hint while Move waits for its drag.
+pub(super) fn armed_hint(ws: &EditorWorkspace) -> Option<&'static str> {
+    ws.grid.edit.move_armed.then_some(ARMED_HINT)
+}
+
+/// Where the pointer meets the plane the selection travels on, editor units
+/// `[x, z]`.
+fn point_on_plane(ws: &EditorWorkspace, ptr: &GridPointer, plane_y: f32) -> Option<[f32; 2]> {
+    match ptr.view {
+        GridView::Top(transform) => Some(transform.screen_to_world(ptr.pos)),
+        GridView::Persp(rect) => ws
+            .grid_ray(rect, ptr.pos)
+            .and_then(|(o, d)| view::ray_plane_y(o, d, plane_y))
+            .map(|p| [p[0], p[2]]),
+    }
+}
+
+/// Start a Move when the command is armed: the press is the anchor, wherever
+/// it lands.
 pub(super) fn press_move(ws: &mut EditorWorkspace, press: &GridPointer) -> bool {
-    let Some((screen, anchor)) = handle_position(ws, press.view) else {
-        return false;
-    };
-    if screen.distance(press.pos) > 12.0 {
+    if !ws.grid.edit.move_armed {
         return false;
     }
+    if !can_move(ws) {
+        disarm(ws);
+        return false;
+    }
+    let Some((centre, half)) = ws.grid_selection_bounds() else {
+        disarm(ws);
+        return false;
+    };
+    let plane_y = centre[1] + half[1];
+    let Some(anchor) = point_on_plane(ws, press, plane_y) else {
+        ws.status = "Move: start the drag over the floor".to_string();
+        return true;
+    };
     let faces = movable(ws);
     ws.grid.edit.moving = Some(MoveDrag {
         before: Box::new(ws.project.clone()),
         faces,
-        anchor: [anchor[0], anchor[2]],
-        plane_y: anchor[1],
+        anchor,
+        plane_y,
         delta: [0, 0],
         recorded: false,
     });
@@ -209,13 +241,7 @@ pub(super) fn drag_move(ws: &mut EditorWorkspace, ptr: &GridPointer) -> bool {
         return true;
     };
     let sector = world.scale.sector_editor_units() as f32;
-    let at = match ptr.view {
-        GridView::Top(transform) => Some(transform.screen_to_world(ptr.pos)),
-        GridView::Persp(rect) => ws
-            .grid_ray(rect, ptr.pos)
-            .and_then(|(o, d)| view::ray_plane_y(o, d, drag.plane_y))
-            .map(|p| [p[0], p[2]]),
-    };
+    let at = point_on_plane(ws, ptr, drag.plane_y);
     if let Some(at) = at {
         let delta = [
             ((at[0] - drag.anchor[0]) / sector).round() as i32,
@@ -253,6 +279,8 @@ pub(super) fn release_move(ws: &mut EditorWorkspace) -> bool {
     let Some(drag) = ws.grid.edit.moving.take() else {
         return false;
     };
+    // One drag per command.
+    ws.grid.edit.move_armed = false;
     ws.grid.gesture = Gesture::Idle;
     ws.grid.edit.hint.clear();
     if drag.delta == [0, 0] || !drag.recorded {

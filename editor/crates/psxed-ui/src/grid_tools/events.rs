@@ -29,13 +29,21 @@ pub(crate) enum Ev {
 
 /// What a gesture can change that a person sees.
 pub(super) fn effect_mark(ws: &EditorWorkspace) -> String {
+    // A tool's standing "how to use me" hint comes and goes with the pointer
+    // and a cancelled press; it is what the fallback sentence repeats, so it
+    // does not count as the tool having said something.
+    let build_hint = if ws.grid.build.hint == how_to_use(ws.grid.tool) {
+        ""
+    } else {
+        ws.grid.build.hint.as_str()
+    };
     format!(
         "{}|{}|{:?}|{}|{}|{}|{}",
         ws.history.epoch(),
         ws.grid.selection.items().len(),
         ws.grid.verb.region.as_ref().map(|r| r.len()),
         ws.grid.verb.path.len() + ws.grid.verb.lasso.len(),
-        ws.grid.build.hint,
+        build_hint,
         ws.edit_hint(),
         ws.status,
     )

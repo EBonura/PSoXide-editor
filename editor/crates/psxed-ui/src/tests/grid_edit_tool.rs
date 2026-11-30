@@ -334,8 +334,8 @@ fn a_closing_wall_stretches_without_moving_the_ceiling_and_says_so() {
 #[test]
 fn the_arrow_slides_a_hand_placed_wall_keeping_its_height() {
     let mut rig = edit_rig("edit-slide-wall", walled());
-    // Hover the wall: its arrow shows above the top edge.
-    rig.move_to(at(&rig, 2.5, 512.0 / S, 2.0), egui::Modifiers::NONE);
+    // A selected wall shows its slide arrow above the top edge.
+    rig.click(at(&rig, 2.5, 512.0 / S, 2.0));
     let arrow = at(&rig, 2.5, 1024.0 / S, 2.0) - Vec2::new(0.0, 22.0);
     rig.move_to(arrow, egui::Modifiers::NONE);
     assert!(hint(&rig).contains("slide the wall"), "{}", hint(&rig));
@@ -348,7 +348,8 @@ fn the_arrow_slides_a_hand_placed_wall_keeping_its_height() {
 fn the_arrow_slides_a_closing_wall_keeping_its_height_and_the_floor_stays() {
     let mut rig = edit_rig("edit-slide-closure", low_derived());
     // The west wall of cell (0, 3) faces the camera's side of the room.
-    rig.move_to(at(&rig, 0.0, 512.0 / S, 3.5), egui::Modifiers::NONE);
+    // A selected wall shows its slide arrow above the top edge.
+    rig.click(at(&rig, 0.0, 512.0 / S, 3.5));
     let arrow = at(&rig, 0.0, 1024.0 / S, 3.5) - Vec2::new(0.0, 22.0);
     rig.move_to(arrow, egui::Modifiers::NONE);
     assert!(hint(&rig).contains("slide the wall"), "{}", hint(&rig));
@@ -383,7 +384,8 @@ fn a_generated_wall_and_a_hand_placed_one_give_the_same_faces() {
         .walls_mut(WallEdge::North)
         .push(GridWall::span(0, 1024, None));
     let mut a = edit_rig("edit-parity-hand", hand);
-    a.move_to(at(&a, 2.5, 512.0 / S, 2.0), egui::Modifiers::NONE);
+    // A selected wall shows its slide arrow above the top edge.
+    a.click(at(&a, 2.5, 512.0 / S, 2.0));
     let arrow = at(&a, 2.5, 1024.0 / S, 2.0) - Vec2::new(0.0, 22.0);
     a.move_to(arrow, egui::Modifiers::NONE);
     let one = (at(&a, 2.5, 0.0, 2.0).y - at(&a, 2.5, 256.0 / S, 2.0).y).abs();
@@ -391,7 +393,8 @@ fn a_generated_wall_and_a_hand_placed_one_give_the_same_faces() {
     let hand_walls = walls_on(a.world(), 0, [2, 2], WallEdge::North);
 
     let mut b = edit_rig("edit-parity-gen", low_derived());
-    b.move_to(at(&b, 2.5, 512.0 / S, 0.0), egui::Modifiers::NONE);
+    // A selected wall shows its slide arrow above the top edge.
+    b.click(at(&b, 2.5, 512.0 / S, 0.0));
     let arrow = at(&b, 2.5, 1024.0 / S, 0.0) - Vec2::new(0.0, 22.0);
     b.move_to(arrow, egui::Modifiers::NONE);
     let one = (at(&b, 2.5, 0.0, 0.0).y - at(&b, 2.5, 256.0 / S, 0.0).y).abs();
@@ -492,24 +495,54 @@ fn a_double_click_selects_the_rooms_floor() {
 }
 
 #[test]
-fn the_move_handle_carries_the_selection_a_sector() {
-    let mut rig = edit_rig("edit-move", flat_project(5, 5, true));
-    rig.click(at(&rig, 4.5, 0.0, 2.5));
-    let handle = at(&rig, 4.5, 64.0 / S, 2.5);
-    rig.drag(handle, at(&rig, 5.5, 64.0 / S, 2.5));
-    assert!(heights(&rig, [4, 2]).is_none(), "{}", rig.ws.status);
-    assert_eq!(heights(&rig, [5, 2]), Some([0; 4]));
+fn a_drag_on_the_middle_of_a_selected_floor_raises_it() {
+    let mut rig = edit_rig("edit-raise-middle", flat_project(5, 5, true));
+    let middle = at(&rig, 2.5, 0.0, 2.5);
+    rig.click(middle);
+    rig.drag(middle, middle + Vec2::new(0.0, -60.0));
+    assert!(rig.ws.status.starts_with("Raise floor"), "{}", rig.ws.status);
+    assert!(heights(&rig, [2, 2]).is_some_and(|h| h[0] > 0), "{}", rig.ws.status);
 }
 
 #[test]
-fn the_move_handle_refuses_a_collision_and_says_which_cell() {
+fn the_move_command_carries_the_selection_a_sector() {
+    let mut rig = edit_rig("edit-move", flat_project(5, 5, true));
+    rig.click(at(&rig, 4.5, 0.0, 2.5));
+    rig.key(egui::Key::M);
+    assert!(rig.ws.status.starts_with("Move:"), "{}", rig.ws.status);
+    // The drag starts anywhere: here two cells away from the selection.
+    rig.drag(at(&rig, 2.5, 0.0, 2.5), at(&rig, 3.5, 0.0, 2.5));
+    assert!(heights(&rig, [4, 2]).is_none(), "{}", rig.ws.status);
+    assert_eq!(heights(&rig, [5, 2]), Some([0; 4]));
+    // One drag per command: the next drag raises again.
+    let middle = at(&rig, 5.5, 0.0, 2.5);
+    rig.drag(middle, middle + Vec2::new(0.0, -60.0));
+    assert!(rig.ws.status.starts_with("Raise floor"), "{}", rig.ws.status);
+}
+
+#[test]
+fn the_move_command_refuses_a_collision_and_says_which_cell() {
     let mut rig = edit_rig("edit-move-collide", flat_project(5, 5, true));
     rig.click(at(&rig, 2.5, 0.0, 2.5));
     let before = rig.ws.project.clone();
-    let handle = at(&rig, 2.5, 64.0 / S, 2.5);
-    rig.drag(handle, at(&rig, 3.5, 64.0 / S, 2.5));
+    crate::grid_tools::edit::arm_move(&mut rig.ws);
+    rig.drag(at(&rig, 2.5, 0.0, 2.5), at(&rig, 3.5, 0.0, 2.5));
     assert!(rig.ws.project == before, "a refused move left a change");
     assert!(rig.ws.status.contains("in the way"), "{}", rig.ws.status);
+}
+
+#[test]
+fn escape_leaves_the_move_command_and_move_needs_a_floor() {
+    let mut rig = edit_rig("edit-move-esc", flat_project(5, 5, true));
+    rig.key(egui::Key::M);
+    assert!(rig.ws.status.contains("select a floor"), "{}", rig.ws.status);
+    let middle = at(&rig, 2.5, 0.0, 2.5);
+    rig.click(middle);
+    rig.key(egui::Key::M);
+    rig.key(egui::Key::Escape);
+    assert_eq!(rig.ws.status, "Move cancelled");
+    rig.drag(middle, middle + Vec2::new(0.0, -60.0));
+    assert!(rig.ws.status.starts_with("Raise floor"), "{}", rig.ws.status);
 }
 
 #[test]
@@ -735,7 +768,8 @@ fn a_right_click_opens_the_menu_and_a_right_drag_orbits_without_one() {
 fn reset_wall_to_automatic_is_one_undo_step() {
     let mut rig = edit_rig("edit-reset", low_derived());
     let original = rig.ws.project.clone();
-    rig.move_to(at(&rig, 0.0, 512.0 / S, 3.5), egui::Modifiers::NONE);
+    // A selected wall shows its slide arrow above the top edge.
+    rig.click(at(&rig, 0.0, 512.0 / S, 3.5));
     let arrow = at(&rig, 0.0, 1024.0 / S, 3.5) - Vec2::new(0.0, 22.0);
     rig.move_to(arrow, egui::Modifiers::NONE);
     let one = (at(&rig, 0.0, 0.0, 3.5).y - at(&rig, 0.0, 256.0 / S, 3.5).y).abs();
@@ -818,4 +852,21 @@ fn no_two_tools_share_a_key_binding() {
             panic!("{other:?} and {tool:?} both take {binding:?}");
         }
     }
+}
+
+#[test]
+fn a_raised_floor_drags_back_down_after_the_pointer_crossed_its_riser() {
+    let mut rig = edit_rig("edit-lower-after-riser", flat_project(5, 5, true));
+    let middle = at(&rig, 2.5, 0.0, 2.5);
+    rig.drag(middle, middle + Vec2::new(0.0, -60.0));
+    let h = heights(&rig, [2, 2]).unwrap()[0];
+    assert!(h > 0, "{}", rig.ws.status);
+    rig.key(egui::Key::Escape);
+    // Over the riser that faces the camera, then up onto the top near its
+    // edge: where the riser's slide arrow would stand.
+    let y = h as f32 / S;
+    rig.move_to(at(&rig, 2.5, y * 0.5, 3.0), egui::Modifiers::NONE);
+    let top = at(&rig, 2.5, y, 2.9);
+    rig.drag(top, top + Vec2::new(0.0, 60.0));
+    assert_eq!(heights(&rig, [2, 2]), Some([0; 4]), "{}", rig.ws.status);
 }

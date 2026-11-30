@@ -45,6 +45,15 @@ pub(in crate::grid_tools) fn handle(ws: &mut EditorWorkspace, ctx: &egui::Contex
         // Everything else waits for the end of the gesture.
         return true;
     }
+    if ws.grid.edit.move_armed && press(ctx, egui::Key::Escape) {
+        repeat_move::disarm(ws);
+        ws.status = "Move cancelled".to_string();
+        return true;
+    }
+    if press(ctx, egui::Key::M) {
+        repeat_move::arm(ws);
+        return true;
+    }
     if press(ctx, egui::Key::Backtick) {
         ws.grid.edit.cycle.0 = (ws.grid.edit.cycle.0 + 1) % 3;
         ws.grid.edit.cycle.1 = ctx.input(|i| i.pointer.latest_pos());

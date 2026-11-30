@@ -211,11 +211,8 @@ fn the_tools_sit_in_labelled_groups_on_one_row() {
         assert_eq!(found.len(), 1, "{label}: {found:?}");
         found[0]
     };
-    for group in ["EDIT", "BUILD", "TERRAIN", "SURFACE", "OBJECTS"] {
-        y_of(group);
-    }
     let row = y_of("Edit");
-    for tool in ["Classic", "Room", "Corridor", "Stairs"] {
+    for tool in ["Room", "Door", "Stairs", "Place", "More"] {
         assert!((y_of(tool) - row).abs() < 4.0, "{tool} is on the row");
     }
     // The order of GridTool::ALL is the order of the groups.

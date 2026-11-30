@@ -106,7 +106,9 @@ pub(crate) struct EditState {
     /// How far the backtick key has cycled the candidates under the pointer,
     /// and where.
     pub(super) cycle: (usize, Option<Pos2>),
-    /// The Move handle drag in flight.
+    /// The Move command was given: the next drag carries the selection.
+    pub(super) move_armed: bool,
+    /// The Move drag in flight.
     pub(super) moving: Option<repeat_move::MoveDrag>,
     /// The amount of the options bar's "Raise by" field, in clicks.
     pub(crate) offset_clicks: f32,
@@ -123,6 +125,7 @@ impl EditState {
     pub(crate) fn abandon(&mut self) {
         self.drag = None;
         self.moving = None;
+        self.move_armed = false;
         self.amount.clear();
         self.hint.clear();
         self.arrow_wall = None;
@@ -148,6 +151,21 @@ impl EditorWorkspace {
             n => format!("{n} faces selected"),
         };
         ui.label(RichText::new(text).color(STUDIO_TEXT_WEAK).size(11.0));
+        let armed = self.grid.edit.move_armed;
+        if ui
+            .add_enabled(
+                repeat_move::can_move(self),
+                egui::SelectableLabel::new(armed, "Move"),
+            )
+            .on_hover_text("M: then drag anywhere to carry the selection sideways in whole sectors. A plain drag only raises or lowers.")
+            .clicked()
+        {
+            if armed {
+                repeat_move::disarm(self);
+            } else {
+                repeat_move::arm(self);
+            }
+        }
         ui.separator();
         ui.label(RichText::new("Raise by").color(STUDIO_TEXT_WEAK).size(11.0));
         ui.add(
@@ -280,12 +298,12 @@ fn candidate(ws: &mut EditorWorkspace, ptr: &GridPointer) -> Hit {
 }
 
 fn set_hover(ws: &mut EditorWorkspace, ptr: &GridPointer, hit: &Hit) {
+    // A slide arrow stands above its wall, which for a riser is over the
+    // floor it holds up. Only a selected wall shows one, so the arrow of a
+    // wall the pointer merely crossed never takes a drag meant for a floor.
     ws.grid.edit.arrow_wall = match &hit.target {
-        Target::Wall(face, _) | Target::WallEdge(face, _) | Target::WallArrow(face) => Some(*face),
-        _ => {
-            // The arrow stays while the pointer is on its way to it.
-            None
-        }
+        Target::WallArrow(face) => Some(*face),
+        _ => None,
     };
     let world = ws.project.active_scene().world.grid();
     ws.grid.hover = match world.and_then(|w| hit.target.highlight(w)) {
@@ -297,6 +315,9 @@ fn set_hover(ws: &mut EditorWorkspace, ptr: &GridPointer, hit: &Hit) {
 
 /// The words for what a press-drag does on `hit`.
 fn hint_for(ws: &EditorWorkspace, ptr: &GridPointer, hit: &Hit) -> String {
+    if let Some(hint) = repeat_move::armed_hint(ws) {
+        return hint.to_string();
+    }
     if ptr.shift() {
         return "Drag: box select, adds to the selection".to_string();
     }
@@ -330,7 +351,7 @@ pub(super) fn press(ws: &mut EditorWorkspace, ptr: &GridPointer) {
     ws.grid.edit.drag = None;
     ws.grid.edit.amount.clear();
     let press = ptr.at_press();
-    // Move handle, then everything else.
+    // The Move command, then everything else.
     if repeat_move::press_move(ws, &press) {
         return;
     }
@@ -633,10 +654,10 @@ pub(crate) fn arrow_screen(ws: &EditorWorkspace, rect: Rect, face: FaceRef) -> O
     target::arrow_position(ws, rect, face).map(|(p, _)| p)
 }
 
-/// Where the Move handle of the selection stands on screen (tests aim at it).
+/// Give the Move command, as M does (tests start a move with it).
 #[cfg(test)]
-pub(crate) fn move_handle_screen(ws: &EditorWorkspace, view: GridView) -> Option<Pos2> {
-    repeat_move::handle_position(ws, view).map(|(p, _)| p)
+pub(crate) fn arm_move(ws: &mut EditorWorkspace) {
+    repeat_move::arm(ws);
 }
 
 /// Whether a press at `pos` in the 3D view lands on nothing (tests look for a

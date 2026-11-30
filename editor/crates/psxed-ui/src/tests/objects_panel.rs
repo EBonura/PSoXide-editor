@@ -266,7 +266,7 @@ fn texts_in(rig: &WindowRig, area: Rect) -> Vec<(String, Rect, Rect)> {
 }
 
 /// The left dock of the 1456 x 819 window.
-const DOCK: fn() -> Rect = || Rect::from_min_max(Pos2::new(0.0, 215.0), Pos2::new(280.0, 1000.0));
+const DOCK: fn() -> Rect = || Rect::from_min_max(Pos2::new(0.0, 139.0), Pos2::new(280.0, 1000.0));
 
 fn dock_texts(rig: &WindowRig) -> Vec<String> {
     texts_in(rig, DOCK()).into_iter().map(|t| t.0).collect()
@@ -435,7 +435,7 @@ fn the_tree_view_keeps_a_folders_contents_and_the_kind_view_lists_them_by_kind()
 
 /// The Inspector column of the 1456 x 819 window.
 const INSPECTOR: fn() -> Rect =
-    || Rect::from_min_max(Pos2::new(1140.0, 215.0), Pos2::new(1456.0, 1000.0));
+    || Rect::from_min_max(Pos2::new(1140.0, 139.0), Pos2::new(1456.0, 1000.0));
 
 fn inspector_texts(rig: &WindowRig) -> Vec<String> {
     texts_in(rig, INSPECTOR())
@@ -996,12 +996,19 @@ fn collider_node3d_and_mesh_instance_are_in_no_menu() {
 }
 
 #[test]
-fn the_place_chips_say_actor_where_the_menu_said_entity() {
+fn the_place_menu_says_actor_where_the_menu_said_entity() {
     let mut rig = WindowRig::new();
     frames(&mut rig, 3);
-    let strip = Rect::from_min_max(Pos2::new(0.0, 40.0), Pos2::new(rig.size.x, 220.0));
-    let texts: Vec<String> = texts_in(&rig, strip).into_iter().map(|t| t.0).collect();
-    for item in ["Light", "Prop", "Actor"] {
+    let place = rig.at("Place");
+    rig.click(place);
+    frames(&mut rig, 3);
+    let menu = Rect::from_min_max(Pos2::new(0.0, 40.0), Pos2::new(rig.size.x, 320.0));
+    // A menu line reads "icon  name  key".
+    let texts: Vec<String> = texts_in(&rig, menu)
+        .into_iter()
+        .map(|t| t.0.split("  ").nth(1).unwrap_or(&t.0).to_string())
+        .collect();
+    for item in ["Light", "Prop", "Actor", "Checkpoint", "Lever"] {
         assert!(texts.iter().any(|t| t == item), "{item}: {texts:?}");
     }
     for gone in ["Entity", "Spawn"] {

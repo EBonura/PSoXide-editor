@@ -69,7 +69,9 @@ fn at_1280_by_720_the_rooms_list_sits_clear_of_the_objects_panel() {
 
 #[test]
 fn the_structure_and_objects_handle_moves_the_split() {
-    let mut rig = WindowRig::starter(SMALL);
+    // Short enough that Structure does not fit above Objects, so the split
+    // decides where the Objects header stands.
+    let mut rig = WindowRig::starter(Vec2::new(SMALL.x, SMALL.y - 80.0));
     let before = rig.ws.grid.structure_fraction;
     let objects = visible(&rig, "Objects").unwrap();
     // The handle is the strip just above the Objects header.

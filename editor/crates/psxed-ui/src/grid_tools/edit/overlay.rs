@@ -1,5 +1,5 @@
-//! What the Edit tool draws over the views: the slide arrow of a wall, the
-//! Move handle, and the typed amount.
+//! What the Edit tool draws over the views: the slide arrow of a wall and the
+//! typed amount.
 
 use super::*;
 
@@ -31,23 +31,17 @@ impl EditorWorkspace {
                 }
             }
         }
-        if let Some((at, _)) = repeat_move::handle_position(self, GridView::Persp(rect)) {
-            move_handle(painter, at);
-        }
         self.draw_edit_chip(painter, rect);
     }
 
-    /// The Move handle over the plan.
+    /// The typed amount over the plan.
     pub(crate) fn draw_edit_overlay_2d(
         &self,
         painter: &egui::Painter,
-        transform: ViewportTransform,
+        _transform: ViewportTransform,
     ) {
         if self.grid.tool != GridTool::Edit {
             return;
-        }
-        if let Some((at, _)) = repeat_move::handle_position(self, GridView::Top(transform)) {
-            move_handle(painter, at);
         }
         self.draw_edit_chip(painter, painter.clip_rect());
     }
@@ -80,14 +74,4 @@ fn arrow(painter: &egui::Painter, at: Pos2) {
         ARROW,
         Stroke::new(1.0, Color32::BLACK),
     ));
-}
-
-fn move_handle(painter: &egui::Painter, at: Pos2) {
-    painter.circle(
-        at,
-        8.0,
-        Color32::from_rgba_unmultiplied(80, 200, 255, 200),
-        Stroke::new(1.5, Color32::WHITE),
-    );
-    painter.circle_stroke(at, 3.0, Stroke::new(1.5, Color32::BLACK));
 }

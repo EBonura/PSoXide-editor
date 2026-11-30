@@ -544,8 +544,8 @@ fn the_place_tool_stands_the_node_at_the_sector_centre_on_the_floor() {
     assert_eq!((t[0], t[2]), (1.5 * S, 1.5 * S));
     // Lights lift 256 above the floor, which is at 512 here.
     assert_eq!(t[1], 512.0 + 256.0);
-    // The tool returns to Select after placing, like the brush Place tool.
-    assert_eq!(rig.ws.grid.tool, GridTool::Select);
+    // The tool returns to Edit after placing: the tool a session starts with.
+    assert_eq!(rig.ws.grid.tool, GridTool::Edit);
 }
 
 #[test]

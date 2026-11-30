@@ -91,7 +91,7 @@ pub(crate) use ruler::{
 #[cfg(test)]
 pub(crate) use strip::elide_hint;
 #[cfg(test)]
-pub(crate) use tool_row::{tool_strip_height, CLASSIC, MORE_BUILD};
+pub(crate) use tool_row::{in_more_menu, tool_strip_height, ESSENTIAL};
 
 /// Height of the strip plus the options bar under it: where the viewport
 /// column starts below the top bar.

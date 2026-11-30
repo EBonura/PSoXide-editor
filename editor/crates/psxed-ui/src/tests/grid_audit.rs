@@ -185,7 +185,7 @@ fn placing_keeps_its_message_and_shift_keeps_the_tool() {
     rig.tool(GridTool::Place);
     rig.click(rig.cell_centre(3, 3));
     assert!(rig.ws.status.starts_with("Placed"), "{}", rig.ws.status);
-    assert_eq!(rig.ws.grid.tool, GridTool::Select);
+    assert_eq!(rig.ws.grid.tool, GridTool::Edit);
     rig.tool(GridTool::Place);
     let nodes = rig.ws.project.active_scene().nodes().len();
     rig.click_with(rig.cell_centre(4, 4), egui::Modifiers::SHIFT);

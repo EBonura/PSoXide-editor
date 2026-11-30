@@ -365,16 +365,6 @@ fn tool_band(rig: &WindowRig) -> Rect {
     )
 }
 
-fn in_row(rig: &WindowRig, label: &str) -> Rect {
-    text_in(rig, tool_band(rig), label).unwrap_or_else(|| panic!("no `{label}` in the tool row"))
-}
-
-fn row_click(rig: &mut WindowRig, label: &str) {
-    let at = in_row(rig, label).center();
-    rig.click(at);
-    frames(rig, 2);
-}
-
 /// A key press with the frames a real key takes.
 pub(super) fn press_key(rig: &mut WindowRig, key: egui::Key, shift: bool) {
     let modifiers = if shift {
@@ -403,48 +393,44 @@ fn strip_texts(rig: &WindowRig) -> Vec<(String, Rect)> {
 }
 
 #[test]
-fn the_strip_shows_every_tool_in_five_labelled_groups_at_every_window_width() {
-    use crate::grid_tools::ToolGroup;
-    for width in [1280.0, 1456.0, 1920.0] {
+fn the_strip_is_one_row_of_the_essential_tools_then_place_and_more() {
+    for width in [1067.0, 1280.0, 1920.0] {
         let rig = WindowRig::with_size(Vec2::new(width, 819.0));
         let found = strip_texts(&rig);
-        let find = |label: &str| -> Vec<Rect> {
-            found
+        let find = |label: &str| -> Rect {
+            let at: Vec<Rect> = found
                 .iter()
                 .filter(|(t, _)| t == label)
                 .map(|(_, r)| *r)
-                .collect()
+                .collect();
+            assert_eq!(at.len(), 1, "{width}: {label}: {found:?}");
+            at[0]
         };
-        // Group labels are all there, in reading order (row, then column).
-        let mut last = (f32::MIN, f32::MIN);
-        for group in ToolGroup::ALL {
-            let at = find(group.label());
-            assert_eq!(at.len(), 1, "{width}: {}: {found:?}", group.label());
-            let here = (at[0].min.y.round(), at[0].min.x);
-            assert!(here > last, "{width}: {} out of order", group.label());
-            last = here;
-            // Every tool of the group is on the group's row or a later one
-            // only when the group itself wrapped: the same row as its label.
-            for tool in GridTool::ALL.iter().filter(|t| {
-                t.group() == group
-                    && !crate::grid_tools::CLASSIC.contains(t)
-                    && !crate::grid_tools::MORE_BUILD.contains(t)
-            }) {
-                let name = find(tool.label());
-                assert_eq!(name.len(), 1, "{width}: {}", tool.label());
-                // The group's name stands above its buttons, over the same row.
-                let below = name[0].center().y - at[0].center().y;
-                assert!(
-                    (10.0..60.0).contains(&below) && name[0].min.x >= at[0].min.x - 24.0,
-                    "{width}: {} left its group's row",
-                    tool.label()
-                );
-                assert!(
-                    name[0].max.x < width - 6.0,
-                    "{width}: {} is clipped",
-                    tool.label()
-                );
-            }
+        // Left to right on one row, nothing clipped.
+        let mut names: Vec<&str> = crate::grid_tools::ESSENTIAL
+            .iter()
+            .map(|t| t.label())
+            .collect();
+        names.extend(["Place", "More"]);
+        let row = find(names[0]).center().y;
+        let mut last = f32::MIN;
+        for name in names {
+            let at = find(name);
+            assert!((at.center().y - row).abs() < 2.0, "{width}: {name} left the row");
+            assert!(at.min.x > last, "{width}: {name} out of order");
+            assert!(at.max.x < width - 6.0, "{width}: {name} is clipped");
+            last = at.min.x;
+        }
+        // No tool of the menus has a button, and no group name is shown.
+        for tool in GridTool::ALL
+            .into_iter()
+            .filter(|t| crate::grid_tools::in_more_menu(*t))
+        {
+            assert!(
+                !found.iter().any(|(t, _)| t == tool.label()),
+                "{width}: {} has a button",
+                tool.label()
+            );
         }
         // The strip ends above the viewport header, over every dock.
         let structure = text_in(
@@ -458,48 +444,26 @@ fn the_strip_shows_every_tool_in_five_labelled_groups_at_every_window_width() {
 }
 
 #[test]
-fn the_strip_is_one_row_at_1920_and_wraps_whole_groups_at_1280() {
-    use crate::grid_tools::ToolGroup;
-    let rows = |width: f32| -> usize {
-        let rig = WindowRig::with_size(Vec2::new(width, 1080.0));
-        let found = strip_texts(&rig);
-        let mut ys: Vec<i32> = ToolGroup::ALL
-            .iter()
-            .filter_map(|g| found.iter().find(|(t, _)| t == g.label()))
-            .map(|(_, r)| r.min.y.round() as i32)
-            .collect();
-        assert_eq!(ys.len(), 5, "{width}: every group has its name");
-        ys.sort_unstable();
-        ys.dedup();
-        ys.len()
-    };
-    assert_eq!(rows(1920.0), 1, "one row at 1920");
-    let at_1280 = rows(1280.0);
-    assert!(
-        (2..=3).contains(&at_1280),
-        "a clean wrap at 1280: {at_1280} rows"
-    );
-}
-
-#[test]
-fn each_tool_button_selects_its_tool_and_the_kind_chips_set_the_kind() {
+fn every_tool_is_reached_from_the_strip_and_place_sets_the_kind() {
     for width in [1280.0, 1920.0] {
         let mut rig = WindowRig::with_size(Vec2::new(width, 819.0));
-        for tool in GridTool::ALL.into_iter().filter(|t| {
-            !crate::grid_tools::CLASSIC.contains(t) && !crate::grid_tools::MORE_BUILD.contains(t)
-        }) {
+        for tool in GridTool::ALL.into_iter().filter(|t| *t != GridTool::Place) {
             rig.ws.set_grid_tool(if tool == GridTool::Select {
                 GridTool::Floor
             } else {
                 GridTool::Select
             });
             frames(&mut rig, 2);
-            row_click(&mut rig, tool.label());
+            assert!(
+                super::tool_audit::strip_click(&mut rig, tool.label()),
+                "{width}: {} is not on the strip or in a menu",
+                tool.label()
+            );
             assert_eq!(rig.ws.grid.tool, tool, "{width}: {}", tool.label());
         }
         rig.ws.set_grid_tool(GridTool::Floor);
         frames(&mut rig, 2);
-        row_click(&mut rig, "Prop");
+        assert!(super::tool_audit::strip_click(&mut rig, "Prop"));
         assert_eq!(rig.ws.grid.tool, GridTool::Place);
         assert_eq!(rig.ws.place_kind, PlaceKind::ModelInstance);
     }
@@ -1032,18 +996,12 @@ fn the_question_mark_key_opens_and_closes_the_keys_page() {
 }
 
 #[test]
-fn the_classic_menu_holds_select_height_and_extrude() {
+fn placing_returns_to_the_edit_tool() {
     let mut rig = WindowRig::new();
-    for tool in crate::grid_tools::CLASSIC {
-        rig.ws.set_grid_tool(GridTool::Floor);
-        frames(&mut rig, 2);
-        row_click(&mut rig, "Classic");
-        let entry = texts(&rig)
-            .into_iter()
-            .find(|(t, _)| t.contains(tool.label()) && t.contains(tool.key_label()))
-            .unwrap_or_else(|| panic!("no menu entry for {}", tool.label()));
-        rig.click(entry.1.center());
-        frames(&mut rig, 2);
-        assert_eq!(rig.ws.grid.tool, tool, "{}", tool.label());
-    }
+    assert!(super::tool_audit::strip_click(&mut rig, "Light"));
+    assert_eq!(rig.ws.grid.tool, GridTool::Place);
+    let at = rig.ws.last_persp_viewport_rect.center();
+    rig.click(at);
+    frames(&mut rig, 2);
+    assert_eq!(rig.ws.grid.tool, GridTool::Edit, "{}", rig.ws.status);
 }

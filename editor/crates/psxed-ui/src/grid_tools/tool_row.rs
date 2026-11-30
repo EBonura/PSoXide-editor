@@ -1,10 +1,10 @@
-//! The tool strip: five labelled groups, every tool its own button with its
-//! name and key, read from the one catalog.
+//! The tool strip: one row holding the tools a level is built with, each a
+//! button with its name, then Place and More.
 //!
-//! EDIT, BUILD, TERRAIN, SURFACE and OBJECTS, in that order. A group is never
-//! split across rows: when the window is too narrow for one row the next
-//! group wraps onto a second, and the strip grows to fit instead of clipping.
-//! Place has one chip per kind of thing it puts down beside its button.
+//! Edit, Room, Door, Stairs, Ramp and Paint are buttons. Place opens the
+//! list of things that go on a floor (an actor, a light, a prop, a
+//! checkpoint, a lever). More holds every other tool under its group's name,
+//! so nothing is lost and nothing competes with the essentials.
 
 use super::catalog::tools_of;
 use super::*;
@@ -13,22 +13,16 @@ use super::*;
 const BUTTON_HEIGHT: f32 = 42.0;
 /// Vertical margin of the strip, top and bottom together.
 const STRIP_MARGIN: f32 = 10.0;
-/// Height of the line that names a group.
-const LABEL_HEIGHT: f32 = 14.0;
-/// Vertical gap between two rows of the strip.
-const ROW_GAP: f32 = 4.0;
-/// Width a thin divider and its gaps take between two groups.
-const GROUP_GAP_WIDTH: f32 = 13.0;
 /// Slack added to every measured button for the spacing between buttons.
 const BUTTON_SLACK: f32 = 2.0;
 /// Size of the name under an icon.
 const NAME_SIZE: f32 = 11.0;
 /// Size of the icon.
 const ICON_SIZE: f32 = 16.0;
-/// Size of a group's name.
+/// Size of a group's name in the More menu.
 const GROUP_NAME_SIZE: f32 = 10.5;
 
-/// The kinds Place puts down: the word on the chip, the node it places.
+/// The kinds Place puts down: the word in its menu, the node it places.
 const OBJECT_KINDS: [(&str, PlaceKind, char); 3] = [
     ("Light", PlaceKind::PointLightMarker, icons::LIGHTBULB),
     ("Prop", PlaceKind::ModelInstance, icons::BOX),
@@ -126,25 +120,6 @@ fn name_galley(ui: &egui::Ui, name: &str) -> std::sync::Arc<egui::Galley> {
     })
 }
 
-/// The name of a group, legible, above its buttons.
-fn group_label(ui: &mut egui::Ui, text: &str) {
-    ui.label(
-        RichText::new(text)
-            .color(STUDIO_TEXT_WEAK)
-            .size(GROUP_NAME_SIZE)
-            .strong(),
-    );
-}
-
-/// A thin line between two groups.
-fn group_gap(ui: &mut egui::Ui) {
-    ui.add_space(6.0);
-    let (rect, _) =
-        ui.allocate_exact_size(Vec2::new(1.0, BUTTON_HEIGHT + LABEL_HEIGHT), Sense::hover());
-    ui.painter().rect_filled(rect, 0.0, STUDIO_BORDER);
-    ui.add_space(6.0);
-}
-
 fn tool_hover(tool: GridTool) -> String {
     format!(
         "{} ({})\n{}",
@@ -154,165 +129,66 @@ fn tool_hover(tool: GridTool) -> String {
     )
 }
 
-/// What one group of the strip holds.
-fn group_tools(group: ToolGroup) -> Vec<GridTool> {
-    tools_of(group)
-        .filter(|tool| !CLASSIC.contains(tool) && !MORE_BUILD.contains(tool))
-        .collect()
-}
-
-/// The tools the single Edit tool replaces. They stay available, in one menu
-/// of the EDIT group, until the Edit tool has proven itself.
-pub(crate) const CLASSIC: [GridTool; 3] = [GridTool::Select, GridTool::Height, GridTool::Extrude];
-
-/// The older Build tools and the keyless Colonnade, in one menu of the BUILD
-/// group so the strip stays within a row or two.
-pub(crate) const MORE_BUILD: [GridTool; 6] = [
-    GridTool::Colonnade,
-    GridTool::Floor,
-    GridTool::Ceiling,
-    GridTool::Wall,
-    GridTool::Plane,
-    GridTool::Mesh,
+/// The tools a level is built with, in strip order: each has its own button.
+pub(crate) const ESSENTIAL: [GridTool; 6] = [
+    GridTool::Edit,
+    GridTool::Room,
+    GridTool::Door,
+    GridTool::Stairs,
+    GridTool::Ramp,
+    GridTool::Paint,
 ];
 
-/// The width the strip needs for `group`: its buttons (the group's name sits
-/// above them), and for OBJECTS the kind chips.
-fn group_width(ctx: &egui::Context, group: ToolGroup) -> f32 {
-    let name_font = egui::FontId::proportional(NAME_SIZE);
-    let label_font = egui::FontId::proportional(GROUP_NAME_SIZE);
-    ctx.fonts(|f| {
-        let measure = |text: &str| {
-            f.layout_no_wrap(text.to_string(), name_font.clone(), STUDIO_TEXT)
-                .size()
-                .x
-        };
-        let label = f
-            .layout_no_wrap(group.label().to_string(), label_font, STUDIO_TEXT_WEAK)
-            .size()
-            .x;
-        let mut width = 0.0;
-        for tool in group_tools(group) {
-            width += button_width(measure(tool.label())) + BUTTON_SLACK;
-        }
-        if matches!(group, ToolGroup::Edit | ToolGroup::Build) {
-            let word = if group == ToolGroup::Edit {
-                "Classic"
-            } else {
-                "More"
-            };
-            width += button_width(measure(word)) + BUTTON_SLACK;
-        }
-        if group == ToolGroup::Objects {
-            for (kind, ..) in OBJECT_KINDS {
-                width += button_width(measure(kind)) + BUTTON_SLACK;
-            }
-        }
-        width.max(label) + GROUP_GAP_WIDTH
-    })
+/// The object tools Place's menu lists after the kinds it puts down itself.
+const PLACE_TOOLS: [GridTool; 2] = [GridTool::Checkpoint, GridTool::Lever];
+
+/// Whether `tool` is reached through the More menu.
+pub(crate) fn in_more_menu(tool: GridTool) -> bool {
+    tool != GridTool::Place && !ESSENTIAL.contains(&tool) && !PLACE_TOOLS.contains(&tool)
 }
 
-/// The groups on each row of the strip at this window width: whole groups,
-/// filled greedily.
-fn strip_rows(ctx: &egui::Context) -> Vec<Vec<ToolGroup>> {
-    let available = ctx.screen_rect().width() - 20.0;
-    let mut rows: Vec<Vec<ToolGroup>> = vec![Vec::new()];
-    let mut used = 0.0;
-    for group in ToolGroup::ALL {
-        let width = group_width(ctx, group);
-        if used + width > available && !rows.last().is_some_and(|r| r.is_empty()) {
-            rows.push(Vec::new());
-            used = 0.0;
-        }
-        used += width;
-        if let Some(row) = rows.last_mut() {
-            row.push(group);
-        }
-    }
-    rows
+/// The strip's height: one row of buttons.
+pub(crate) fn tool_strip_height(_ctx: &egui::Context) -> f32 {
+    STRIP_MARGIN + BUTTON_HEIGHT + 2.0
 }
 
-/// The strip's height at this window width: one row is a group name over a
-/// row of buttons, each more adds the same and a gap.
-pub(crate) fn tool_strip_height(ctx: &egui::Context) -> f32 {
-    let row = LABEL_HEIGHT + BUTTON_HEIGHT + 2.0;
-    let rows = strip_rows(ctx).len() as f32;
-    STRIP_MARGIN + rows * row + (rows - 1.0) * ROW_GAP
+/// One line of a tool menu: the icon, the name, the key.
+fn menu_line(icon: char, name: &str, key: &str) -> String {
+    format!("{icon}  {name}  {key}")
 }
 
 impl EditorWorkspace {
     /// The strip itself, a panel under the top bar across the whole window.
     pub(crate) fn draw_grid_tool_row(&mut self, ctx: &egui::Context) {
-        let rows = strip_rows(ctx);
-        let height = tool_strip_height(ctx);
         egui::TopBottomPanel::top("psxed_tool_row")
-            .exact_height(height)
+            .exact_height(tool_strip_height(ctx))
             .frame(
                 egui::Frame::new()
                     .fill(STUDIO_PANEL_HEADER)
                     .inner_margin(egui::Margin::symmetric(10, 5)),
             )
             .show(ctx, |ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(2.0, ROW_GAP);
-                ui.set_clip_rect(ui.max_rect().expand2(Vec2::new(0.0, 4.0)));
-                for row in rows {
-                    ui.horizontal(|ui| {
-                        ui.set_height(BUTTON_HEIGHT + LABEL_HEIGHT);
-                        for (n, group) in row.into_iter().enumerate() {
-                            if n > 0 {
-                                group_gap(ui);
-                            }
-                            self.draw_strip_group(ui, group);
-                        }
-                    });
-                }
+                ui.horizontal(|ui| {
+                    ui.set_height(BUTTON_HEIGHT);
+                    ui.spacing_mut().item_spacing = Vec2::new(BUTTON_SLACK, 0.0);
+                    for tool in ESSENTIAL {
+                        self.row_tool(ui, tool);
+                    }
+                    self.row_place_menu(ui);
+                    self.row_more_menu(ui);
+                });
             });
     }
 
-    fn draw_strip_group(&mut self, ui: &mut egui::Ui, group: ToolGroup) {
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(2.0, 2.0);
-            group_label(ui, group.label());
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(BUTTON_SLACK, 0.0);
-                self.draw_group_buttons(ui, group);
-            });
-        });
-    }
-
-    fn draw_group_buttons(&mut self, ui: &mut egui::Ui, group: ToolGroup) {
-        // The single Edit tool takes the first button of the EDIT group;
-        // Select, Height and Extrude wait in the Classic menu beside it.
-        for tool in group_tools(group) {
-            self.row_tool(ui, tool);
-        }
-        if group == ToolGroup::Edit {
-            self.row_menu(
-                ui,
-                "Classic",
-                "psxed_classic_tools",
-                &CLASSIC,
-                "The separate Select, Height and Extrude tools",
-            );
-        }
-        if group == ToolGroup::Build {
-            self.row_menu(
-                ui,
-                "More",
-                "psxed_more_build_tools",
-                &MORE_BUILD,
-                "Colonnade, and the floor, ceiling, wall, plane and mesh tools",
-            );
-        }
-        if group == ToolGroup::Objects {
-            self.row_place_kinds(ui);
-        }
-    }
-
-    /// A menu of tools: Classic (the tools the Edit tool replaces) or More.
-    fn row_menu(&mut self, ui: &mut egui::Ui, name: &str, id: &str, tools: &[GridTool], tip: &str) {
-        let active = tools.contains(&self.grid.tool);
-        let response = icon_button(ui, icons::ELLIPSIS, name, active).on_hover_text(tip);
+    /// A menu button of the strip and its popup, filled by `entries`.
+    fn row_menu(
+        &mut self,
+        ui: &mut egui::Ui,
+        (icon, name, id, tip): (char, &str, &str, &str),
+        active: bool,
+        entries: impl FnOnce(&mut Self, &mut egui::Ui),
+    ) {
+        let response = icon_button(ui, icon, name, active).on_hover_text(tip);
         let id = ui.make_persistent_id(id);
         if response.clicked() {
             ui.memory_mut(|m| m.toggle_popup(id));
@@ -323,22 +199,94 @@ impl EditorWorkspace {
             &response,
             egui::PopupCloseBehavior::CloseOnClick,
             |ui| {
-                ui.set_min_width(130.0);
-                for &tool in tools {
-                    let label = format!(
-                        "{}  {}  {}",
-                        tool_icon(tool),
-                        tool.label(),
-                        tool.key_label()
-                    );
+                ui.set_min_width(150.0);
+                entries(self, ui);
+            },
+        );
+    }
+
+    /// One tool of a menu.
+    fn menu_tool(&mut self, ui: &mut egui::Ui, tool: GridTool) {
+        let label = menu_line(tool_icon(tool), tool.label(), tool.key_label());
+        if ui
+            .selectable_label(self.grid.tool == tool, label)
+            .on_hover_text(tool_hover(tool))
+            .clicked()
+        {
+            self.set_grid_tool(tool);
+        }
+    }
+
+    /// Place: everything that goes on a floor. A kind both picks what Place
+    /// puts down and makes Place the tool; Checkpoint and Lever are tools of
+    /// their own listed with them.
+    fn row_place_menu(&mut self, ui: &mut egui::Ui) {
+        let placing = self.grid.tool == GridTool::Place;
+        let active = placing || PLACE_TOOLS.contains(&self.grid.tool);
+        self.row_menu(
+            ui,
+            (
+                tool_icon(GridTool::Place),
+                GridTool::Place.label(),
+                "psxed_place_menu",
+                "Put an actor, a light, a prop, a checkpoint or a lever on a floor (O)",
+            ),
+            active,
+            |ws, ui| {
+                for (label, kind, icon) in OBJECT_KINDS {
+                    let selected = placing && ws.place_kind == kind;
                     if ui
-                        .selectable_label(self.grid.tool == tool, label)
-                        .on_hover_text(tool_hover(tool))
+                        .selectable_label(selected, menu_line(icon, label, ""))
+                        .on_hover_text(format!("Place a {}", label.to_lowercase()))
                         .clicked()
                     {
-                        self.set_grid_tool(tool);
+                        ws.place_kind = kind;
+                        ws.set_grid_tool(GridTool::Place);
+                        ws.status = format!("Tool: Place, {}", kind.label());
                     }
                 }
+                for tool in PLACE_TOOLS {
+                    ws.menu_tool(ui, tool);
+                }
+            },
+        );
+    }
+
+    /// More: every tool without a button, under the name of its group.
+    fn row_more_menu(&mut self, ui: &mut egui::Ui) {
+        let active = in_more_menu(self.grid.tool);
+        self.row_menu(
+            ui,
+            (
+                icons::ELLIPSIS,
+                "More",
+                "psxed_more_tools",
+                "Every other tool: build, terrain, surface and the older edit tools",
+            ),
+            active,
+            |ws, ui| {
+                // One column per group, so the whole list shows at once in a
+                // small window.
+                ui.horizontal_top(|ui| {
+                    for group in ToolGroup::ALL {
+                        let mut tools = tools_of(group).filter(|t| in_more_menu(*t)).peekable();
+                        if tools.peek().is_none() {
+                            continue;
+                        }
+                        ui.vertical(|ui| {
+                            ui.set_min_width(130.0);
+                            ui.label(
+                                RichText::new(group.label())
+                                    .color(STUDIO_TEXT_WEAK)
+                                    .size(GROUP_NAME_SIZE)
+                                    .strong(),
+                            );
+                            for tool in tools {
+                                ws.menu_tool(ui, tool);
+                            }
+                        });
+                    }
+                });
             },
         );
     }
@@ -349,22 +297,6 @@ impl EditorWorkspace {
             .on_hover_text(tool_hover(tool));
         if response.clicked() {
             self.set_grid_tool(tool);
-        }
-    }
-
-    /// One chip per kind Place puts down; the chosen kind is lit while Place
-    /// is the tool, and a click both picks the kind and makes Place the tool.
-    fn row_place_kinds(&mut self, ui: &mut egui::Ui) {
-        let active = self.grid.tool == GridTool::Place;
-        for (label, kind, icon) in OBJECT_KINDS {
-            let selected = active && self.place_kind == kind;
-            let response = icon_button(ui, icon, label, selected)
-                .on_hover_text(format!("Place a {} (Place, O)", label.to_lowercase()));
-            if response.clicked() {
-                self.place_kind = kind;
-                self.set_grid_tool(GridTool::Place);
-                self.status = format!("Tool: Place, {}", kind.label());
-            }
         }
     }
 }

@@ -85,7 +85,7 @@ pub(super) fn click(ws: &mut EditorWorkspace, ptr: &GridPointer) {
         if !ptr.shift() {
             let placed = std::mem::take(&mut ws.status);
             ws.return_to_select_after_place();
-            ws.set_grid_tool(GridTool::Select);
+            ws.set_grid_tool(GridTool::Edit);
             // The tool change must not hide what was placed.
             ws.status = placed;
         }
