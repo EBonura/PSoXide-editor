@@ -12,7 +12,7 @@
 # SDK and engine examples are compiled individually with explicit PSX
 # cargo flags from this Makefile.
 
-.PHONY: help check test canaries fmt fmt-check lint lint-policy-guard runtime-numeric-guard clean clean-guest-stage run run-fast run-release editor-ui-screenshot ui-screens ui-bless pgo web web-bundle web-stage-disc itch-web validate validate-repeat validate-bless \
+.PHONY: help check test canaries fmt fmt-check lint lint-policy-guard runtime-numeric-guard clean clean-guest-stage run run-fast run-live run-release editor-ui-screenshot ui-screens ui-bless pgo web web-bundle web-stage-disc itch-web validate validate-repeat validate-bless \
         test-sdk \
         psxed assets \
 	examples hello-tri hello-tri-disc hello-input hello-input-disc hello-ot hello-ot-disc \
@@ -55,6 +55,7 @@ help:
 	@echo "    make clean        - cargo clean all workspaces"
 	@echo "    make run          - launch the desktop frontend with an optimised editor"
 	@echo "    make run-fast     - launch with faster editor rebuilds and a slower viewport"
+	@echo "    make run-live     - launch the editor with the live MCP server (EDITOR_PROJECT=projects/<name>)"
 	@echo "    make run-release  - launch the fully optimised desktop frontend"
 	@echo "    make editor-ui-screenshot"
 	@echo "                      - render the exact editor view to PNG without opening a window"
@@ -145,6 +146,12 @@ run:
 
 run-fast:
 	cd emu && cargo run -p psoxide-emulator --features editor --profile run-fast
+
+# The editor with the live MCP server (127.0.0.1:7355/mcp, loopback only): an
+# agent takes window screenshots and clicks, drags and types in the open
+# editor beside you. Opt-in, because the port has no authentication.
+run-live:
+	cd emu && cargo run -p psoxide-emulator --features editor,mcp -- --editor --windowed $(if $(strip $(EDITOR_PROJECT)),--editor-project "$(abspath $(EDITOR_PROJECT))",)
 
 EDITOR_UI_PROJECT ?= projects/default
 EDITOR_UI_VIEW ?= animation
@@ -1015,7 +1022,7 @@ verify-components:
 material-audit:
 	@[ -x "$(XTASK)" ] || $(SDK_INSTALL) xtask
 	"$(XTASK)" material-audit --repo "$(CURDIR)" $(MATERIAL_AUDIT_ARGS)
-check test fmt lint run run-fast run-release psxed cook-playtest build-editor-playtest: | bootstrap
+check test fmt lint run run-fast run-live run-release psxed cook-playtest build-editor-playtest: | bootstrap
 
 .PHONY: cortex-ignition-v1-preburn-streaming-guard
 cortex-ignition-v1-preburn-streaming-guard: cortex-ignition-v1-preburn-internal cortex-ignition-v1-preburn-cdda-audio
