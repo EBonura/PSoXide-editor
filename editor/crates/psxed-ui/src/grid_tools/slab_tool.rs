@@ -102,7 +102,7 @@ pub(crate) struct SlabLive {
 }
 
 /// Why a room with finer cells takes no upper floor, and what to do.
-pub(super) const MIXED_CELLS: &str = "Upper floor: this room has cells that are not whole sectors (a door or an opening, Sculpt and Cells make them), and a room with storeys must be whole sectors. Build the upper storey as a room of its own";
+pub(super) const MIXED_CELLS: &str = "Upper floor: build the upper storey as a room of its own. This room has cells that are not whole sectors (a door, an opening, Sculpt or Cells make them), and a room with storeys must be whole sectors";
 
 /// The gesture over the current region, or why there is none.
 fn start(ws: &EditorWorkspace) -> Result<SlabLive, String> {

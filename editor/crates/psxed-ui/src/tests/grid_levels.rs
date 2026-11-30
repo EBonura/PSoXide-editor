@@ -351,7 +351,7 @@ fn an_upper_floor_in_a_room_with_finer_cells_says_why_at_the_press() {
     assert!(
         rig.ws
             .status
-            .contains("Build the upper storey as a room of its own"),
+            .contains("build the upper storey as a room of its own"),
         "{}",
         rig.ws.status
     );
