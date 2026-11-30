@@ -1158,7 +1158,7 @@ impl EditorWorkspace {
                 Ok((characters[0].id, characters[0].name.clone(), character.clone()))
             }
             n => Err(format!(
-                "Select a Character Profile resource before placing a character ({n} available)"
+                "Pick an actor in the Library's Actors tab first ({n} available), then click the floor"
             )),
         }
     }

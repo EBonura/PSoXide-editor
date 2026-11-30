@@ -1005,3 +1005,24 @@ fn placing_returns_to_the_edit_tool() {
     frames(&mut rig, 2);
     assert_eq!(rig.ws.grid.tool, GridTool::Edit, "{}", rig.ws.status);
 }
+
+#[test]
+fn an_actor_click_with_none_picked_says_to_pick_one_and_opens_the_library() {
+    let mut rig = WindowRig::new();
+    assert!(super::tool_audit::strip_click(&mut rig, "Actor"));
+    let at = rig.ws.last_persp_viewport_rect.center();
+    let nodes = rig.ws.project.active_scene().nodes().len();
+    // Twice: the second click must not turn the reason into "did nothing".
+    for _ in 0..2 {
+        rig.click(at);
+        frames(&mut rig, 2);
+        assert!(
+            rig.ws.status.starts_with("Pick an actor in the Library"),
+            "{}",
+            rig.ws.status
+        );
+    }
+    assert_eq!(rig.ws.project.active_scene().nodes().len(), nodes);
+    assert_eq!(rig.ws.grid.library_tab, crate::grid_tools::LibraryTab::Actors);
+    assert!(rig.find("Light Enemy").is_some(), "the actors are listed");
+}

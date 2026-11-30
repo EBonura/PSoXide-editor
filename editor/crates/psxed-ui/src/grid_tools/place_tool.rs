@@ -89,5 +89,13 @@ pub(super) fn click(ws: &mut EditorWorkspace, ptr: &GridPointer) {
             // The tool change must not hide what was placed.
             ws.status = placed;
         }
+    } else {
+        // The refusal says what is missing, and a second click must not
+        // replace it with "that did nothing here".
+        ws.grid.effect_mark = None;
+        if ws.place_kind == PlaceKind::Character && ws.resolve_place_character_resource().is_err()
+        {
+            ws.open_library(super::LibraryTab::Actors);
+        }
     }
 }

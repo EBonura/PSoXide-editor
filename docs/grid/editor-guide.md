@@ -7,17 +7,19 @@ How to run the grid editor from this worktree, open a grid project, use every to
 From the repository root:
 
 ```bash
-cargo run --release -p frontend --features editor -- --editor --windowed --editor-project editor/projects/grid-cathedral
+make run-live EDITOR_PROJECT=projects/grid-cathedral
 ```
 
-Swap the last path for any grid project: `grid-cathedral`, `grid-level008`, `grid-cave`, `grid-dungeon`, `grid-sewers`, or a project you made with File > New Grid Project. Leave `--editor-project` off to open the default project and switch with File > Project. The first build takes a few minutes; `make run-release` does the same through the Makefile.
+Swap the path for any grid project under `projects/`: `grid-cathedral`, `grid-level008`, `grid-cave`, `grid-dungeon`, `grid-sewers`, or a project you made with File > New Project. Leave `EDITOR_PROJECT` off to open the default project and switch with File > Project. The first build takes a few minutes. `make run` starts the same program without the live server, on the emulator's menu.
+
+`make run-live` also opens the live MCP server on `127.0.0.1:7355/mcp` (loopback only, no authentication, so it is opt-in). Through it an agent works in the editor you have open: `ui_screenshot` returns the window with one pixel per point, and `ui_click`, `ui_drag`, `ui_move`, `ui_scroll`, `ui_key` and `ui_type` take coordinates read off that picture. The repository's `.mcp.json` registers it as `psoxide-live`. The pointer is shared with your mouse: a drag an agent sends while you move the mouse over the window can miss.
 
 Play and Build shell out to `make build-editor-playtest`, which runs `make bootstrap` first. Bootstrap refuses to continue when a hydrated emulator file has been edited ("Imported file changed"), so keep `emu/crates/frontend/src/cli.rs` and `gfx.rs` as the pinned emulator revision ships them. `.tools/sdk-*/bin/psoxide-components --root . --check` says whether they match.
 
 ## Open or create a project
 
-* File > Project lists every project under `editor/projects`. A grid project opens in the 3D view with the grid tool strip across the top.
-* File > New Grid Project... asks for a name and makes `editor/projects/<name>/`: a 6 by 6 sector room with a floor, a ceiling, one lamp and the Graybox Reach player in the middle, and a palette of nine Graybox materials: the base's three blue-grey grid tints and six that read apart (Warm Stone, Dark Trim, Light Frieze, Wood, Metal, Moss; generated colour-plus-noise materials, no image files). Its outline walls are not stored: the room derives them (see Derived walls below). It borrows the player, camera, sky and UI from `editor/projects/graybox-reach` (the project's `assets` folder links to it), so that project has to exist. Press Play and you are walking in it.
+* File > Project lists every project under `projects`. A grid project opens in the 3D view with the grid tool strip across the top.
+* File > New Grid Project... asks for a name and makes `projects/<name>/`: a 6 by 6 sector room with a floor, a ceiling, one lamp and the Graybox Reach player in the middle, and a palette of nine Graybox materials: the base's three blue-grey grid tints and six that read apart (Warm Stone, Dark Trim, Light Frieze, Wood, Metal, Moss; generated colour-plus-noise materials, no image files). Its outline walls are not stored: the room derives them (see Derived walls below). It borrows the player, camera, sky and UI from `editor/projects/graybox-reach` (the project's `assets` folder links to it), so that project has to exist. Press Play and you are walking in it.
 * The five reference levels (`grid-cathedral`, `grid-level008`, `grid-dungeon`, `grid-cave`, `grid-sewers`) are tracked projects. They came from bonnie-32 maps; the importer is gone, so the projects are now the source of truth.
 
 ## The screen
@@ -42,13 +44,13 @@ Grouped by name: the part before ` / ` (`Graybox / Brick` is in Graybox) or the 
 
 ## Tools
 
-The strip has five labelled groups: EDIT (Edit, and a Classic menu with Select, Height and Extrude), BUILD (Room, Corridor, Opening, Arcade, Bridge, Building, Cathedral, Stairs, Ramp, Spiral, Upper floor, and a More menu with Colonnade, Floor, Ceiling, Wall, Plane and Mesh), TERRAIN (Sculpt, Break, Terrain patch, Ruin, Cells, Diagonal), SURFACE (Paint, Bands) and OBJECTS (Place, Door, Lever, Checkpoint). A group never splits across rows: when the window is narrow the next group wraps onto a second row. The tool options sit in the bar under the strip, the hint and the last message in the bar at the bottom. Keys work in the 3D and Plan views, and every tool below makes the same gesture in both.
+The strip is one row: **Edit**, **Room**, **Door**, **Stairs**, **Ramp** and **Paint** as buttons, then two menus. **Place** lists what goes on a floor: Light, Prop, Actor, Checkpoint and Lever. **More** holds every other tool in one column per group: EDIT (Select, Height, Extrude), BUILD (Corridor, Opening, Arcade, Colonnade, Bridge, Building, Spiral, Upper floor, Floor, Ceiling, Wall, Plane, Mesh), TERRAIN (Sculpt, Break, Terrain patch, Ruin, Cells, Diagonal) and SURFACE (Bands). Every tool keeps its key, and `/` searches them by name. The tool options sit in the bar under the strip, the hint and the last message in the bar at the bottom. Keys work in the 3D and Plan views, and every tool below makes the same gesture in both.
 
-**Edit** is the tool a session starts with (V). What the pointer is over decides what a drag does, and the hint bar names it before you press. Select, Height and Extrude are still in the Classic menu (Shift+V brings Select back).
+**Edit** is the tool a session starts with (V) and the one the editor returns to after a placement. What the pointer is over decides what a drag does, and the hint bar names it before you press: a drag raises, lowers, slopes or lifts, and never moves cells sideways. **Move** is a command of its own: select floors or ceilings, press **M** (or Move in the options bar, or Move selection in the right-click menu), then drag anywhere to carry the selection in whole sectors with what stands on it. It applies to one drag; Esc leaves it. Select, Height and Extrude are the older separate tools, kept in More (Shift+V brings Select back).
 
 | Tool | Key | Gesture |
 | --- | --- | --- |
-| Edit | V | Hover names the drag. Drag a floor to raise it as one block, an edge to slope from it, a corner to lift it, a wall to push the room out and in, the arrow over a wall to slide it. Click selects, Shift+drag boxes, double-click picks the room or the wall run, type a number and Enter to set an exact amount, R repeats, the backtick key cycles what is under the pointer, right click opens a menu (with Play from here), Esc puts everything back. |
+| Edit | V | Hover names the drag. Drag a floor to raise it as one block, an edge to slope from it, a corner to lift it, a wall to push the room out and in, the arrow above a selected wall to slide it (click the wall first: the arrow shows only for a selected wall). M then a drag moves the selection sideways. Click selects, Shift+drag boxes, double-click picks the room or the wall run, type a number and Enter to set an exact amount, R repeats, the backtick key cycles what is under the pointer, right click opens a menu (with Play from here), Esc puts everything back. |
 | Select | Shift+V | Click picks the vertex, edge or face under the pointer. Shift+click extends a range, Ctrl/Cmd+click toggles, drag draws a box. Shift+drag raises or lowers the selected corners. Delete removes the selected faces. Ctrl/Cmd+A selects the room. **A cracked, voided or two-material floor or ceiling is picked one triangle at a time** (in the plan and in 3D; Alt+click names the triangle of a plain quad too): the Inspector says "Triangle A" or "B", a material click paints that triangle only, Shift+drag lifts its three corners, and Delete voids it (Restore triangle in the Inspector brings it back; void triangles are outlined in 3D while Select is active). |
 | Floor | F | Drag a rectangle; the room grows to fit. Shift while dragging sets the height. Ctrl/Cmd+drag deletes floor. |
 | Ceiling | C | Same as Floor, for ceilings. |
@@ -106,11 +108,15 @@ Stairs, Ramp, Spiral and Upper floor are the level verbs described under Level v
 * **Ruin**: drag a region or choose Whole room (a click in the room). Options: Seed and dice, Intensity, toggles for crumble, sinking, floor holes, roof holes, breaches, fallen arches and rubble. **Paint path** turns the pointer into a brush that marks sectors to keep clear (Shift removes); Clear path forgets them.
 * Sculpt and Break are described under Natural terrain.
 
-## Objects: doors, levers, checkpoints
+## Objects: doors, actors, levers, checkpoints
+
+Door has its own button; the rest are in the Place menu.
 
 * **Door**: drag along a wall. The doorway is cut and a sliding door placed in one gesture, with its own name ("Door 1"). Options: Slides (up, down or a compass side), Distance (0 slides clear of the doorway), Speed, Open, Locked or One way (the arrows show the side it refuses from), Refusal text, Remember across death and saves.
 * **Lever**: click a floor to place it, then click the door it operates (the nearest door within a few sectors). Esc before the second click removes the lever. Options: Toggle or One shot, Unlocks the door, Remember across death and saves.
 * **Checkpoint**: click a floor.
+* **Actor** (Place > Actor): pick the actor in the Library's Actors tab (Aletha, an enemy), then click a floor. A click with none picked opens that tab and says so. The profile decides whether it is the player or an enemy.
+* **Light** and **Prop** (Place menu): click a floor; a prop takes the model picked in the Library.
 
 Their forms in the Inspector say the same things in the same words.
 
