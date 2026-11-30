@@ -10,7 +10,7 @@ From the repository root:
 make run-live EDITOR_PROJECT=projects/grid-cathedral
 ```
 
-Swap the path for any grid project under `projects/`: `grid-cathedral`, `grid-level008`, `grid-cave`, `grid-dungeon`, `grid-sewers`, or a project you made with File > New Project. Leave `EDITOR_PROJECT` off to open the default project and switch with File > Project. The first build takes a few minutes. `make run` starts the same program without the live server, on the emulator's menu.
+Swap the path for any grid project under `projects/`: `grid-cathedral`, `grid-level008`, `grid-cave`, `grid-dungeon`, `grid-sewers`, or a project you made with File > New Project. Leave `EDITOR_PROJECT` off and the editor opens on the project screen. The first build takes a few minutes. `make run` starts the same program without the live server, on the emulator's menu.
 
 `make run-live` also opens the live MCP server on `127.0.0.1:7355/mcp` (loopback only, no authentication, so it is opt-in). Through it an agent works in the editor you have open: `ui_screenshot` returns the window with one pixel per point, and `ui_click`, `ui_drag`, `ui_move`, `ui_scroll`, `ui_key` and `ui_type` take coordinates read off that picture. The repository's `.mcp.json` registers it as `psoxide-live`. The pointer is shared with your mouse: a drag an agent sends while you move the mouse over the window can miss.
 
@@ -18,7 +18,7 @@ Play and Build shell out to `make build-editor-playtest`, which runs `make boots
 
 ## Open or create a project
 
-* File > Project lists every project under `projects`. A grid project opens in the 3D view with the grid tool strip across the top.
+* File > Projects... (Ctrl/Cmd+O) is the project screen: a card for every project under `projects`, with a picture of its level from above, its name, its rooms and when it was last saved. Search narrows the cards, Recent and Name sort them, a click opens one, Esc goes back. The editor starts there unless a project was named on the command line. The pictures are rendered in the background and kept as `.psxed-thumb.png` in each project folder until the project is saved again. A grid project opens in the 3D view with the grid tool strip across the top.
 * File > New Grid Project... asks for a name and makes `projects/<name>/`: a 6 by 6 sector room with a floor, a ceiling, one lamp and the Graybox Reach player in the middle, and a palette of nine Graybox materials: the base's three blue-grey grid tints and six that read apart (Warm Stone, Dark Trim, Light Frieze, Wood, Metal, Moss; generated colour-plus-noise materials, no image files). Its outline walls are not stored: the room derives them (see Derived walls below). It borrows the player, camera, sky and UI from `editor/projects/graybox-reach` (the project's `assets` folder links to it), so that project has to exist. Press Play and you are walking in it.
 * The five reference levels (`grid-cathedral`, `grid-level008`, `grid-dungeon`, `grid-cave`, `grid-sewers`) are tracked projects. They came from bonnie-32 maps; the importer is gone, so the projects are now the source of truth.
 

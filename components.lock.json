@@ -33,7 +33,7 @@
     },
     "emulator": {
       "repository": "EBonura/PSoXide-emulator",
-      "revision": "e42eaf86e1f110f863f84c12efe7cb417991faa4",
+      "revision": "d0eadba661a9927b22f0600c7469816860a41d23",
       "paths": [
         "emu/crates/emulator-core",
         "emu/crates/frontend",

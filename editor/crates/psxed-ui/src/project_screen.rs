@@ -256,8 +256,10 @@ fn load_card(dir: PathBuf) -> Loaded {
 }
 
 impl EditorWorkspace {
-    /// Show the project screen and start reading the projects.
-    pub(crate) fn open_project_screen(&mut self) {
+    /// Show the project screen and start reading the projects. The host
+    /// calls it when the editor starts without a project named on the
+    /// command line, so a session begins by choosing one.
+    pub fn open_project_screen(&mut self) {
         let mut cards: Vec<ProjectCard> = psxed_project::list_projects()
             .unwrap_or_default()
             .into_iter()
@@ -272,7 +274,7 @@ impl EditorWorkspace {
             })
             .collect();
         // The worker goes through them as the screen first shows them.
-        cards.sort_by(|a, b| b.modified.cmp(&a.modified));
+        cards.sort_by_key(|card| std::cmp::Reverse(card.modified));
         let dirs: Vec<PathBuf> = cards.iter().map(|card| card.dir.clone()).collect();
         let (tx, rx) = mpsc::channel();
         let spawned = std::thread::Builder::new()
@@ -294,6 +296,11 @@ impl EditorWorkspace {
             worker: spawned.is_ok().then_some(rx),
             focus_search: true,
         };
+    }
+
+    /// Whether the project screen has the window.
+    pub fn project_screen_is_open(&self) -> bool {
+        self.project_screen.is_open()
     }
 
     pub(crate) fn close_project_screen(&mut self) {
