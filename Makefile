@@ -279,8 +279,16 @@ check:
 # in their own repositories; `make test-all` runs them here as well, which is
 # worth doing after a pin change.
 EDITOR_FRONTEND_TESTS := editor_preview editor_textures editor_assets embedded_playtest playtest_disc
+# The MCP screenshot tests render through the editor executable, so it is
+# built first (the features `make run-live` uses, so the two share a build).
+#
+# SLOW_SDK_TESTS are left to `make test-all`: that one cooks every project
+# under projects/ in turn, scratch ones included, and alone takes longer than
+# everything else here together.
+SLOW_SDK_TESTS := every_reference_projects_records_survive_the_chunk
 test:
-	cargo test -p psxed-ui -p psxed-mcp -p psxed-project
+	cargo build -p psoxide-emulator --features editor,mcp
+	cargo test -p psxed-ui -p psxed-mcp -p psxed-project -- $(addprefix --skip ,$(SLOW_SDK_TESTS))
 	cargo test -p psoxide-emulator --features editor -- $(EDITOR_FRONTEND_TESTS)
 
 test-all:
