@@ -115,11 +115,7 @@ fn apply_to_selection(ws: &mut EditorWorkspace, kind: Kind, amount: i32, verb: &
     ws.grid_changed();
     ws.status = match out.text {
         Some(text) => format!("{verb}: {text}"),
-        None => format!(
-            "{verb}: {} {} clicks",
-            built.label,
-            amount::clicks_text(amount)
-        ),
+        None => format!("{verb}: {}", amount::done_text(&built.label, amount)),
     };
 }
 
@@ -265,7 +261,9 @@ pub(super) fn drag_move(ws: &mut EditorWorkspace, ptr: &GridPointer) -> bool {
                 }
                 Err(reason) => {
                     ws.project = (*drag.before).clone();
-                    ws.status = reason;
+                    // The SDK's move offers an overwrite its other callers
+                    // can ask for; the Edit tool has no such switch.
+                    ws.status = reason.replace(" (hold Overwrite to replace it)", "");
                 }
             }
         }

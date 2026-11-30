@@ -79,6 +79,18 @@ impl Amount {
 }
 
 /// An amount of grid units in clicks, for words: `+2`, `-0.5`, `+0.25`.
+/// What was done and by how much: "raise floor +2 clicks". A raise by a
+/// negative amount reads as what it is, "lower floor 2 clicks".
+pub(super) fn done_text(label: &str, units: i32) -> String {
+    match label.strip_prefix("raise ") {
+        Some(what) if units < 0 => {
+            let clicks = clicks_text(-units);
+            format!("lower {what} {} clicks", clicks.trim_start_matches('+'))
+        }
+        _ => format!("{label} {} clicks", clicks_text(units)),
+    }
+}
+
 pub(super) fn clicks_text(units: i32) -> String {
     let clicks = units as f32 / CLICK_UNITS as f32;
     let mut text = format!("{clicks:+.2}");
@@ -118,6 +130,13 @@ mod tests {
     #[test]
     fn clicks_read_back_without_trailing_zeros() {
         assert_eq!(clicks_text(512), "+2");
+        assert_eq!(done_text("raise floor", 512), "raise floor +2 clicks");
+        assert_eq!(done_text("raise floor", -512), "lower floor 2 clicks");
+        assert_eq!(
+            done_text("raise the selected ceilings together", -128),
+            "lower the selected ceilings together 0.5 clicks"
+        );
+        assert_eq!(done_text("lift this corner", -256), "lift this corner -1 clicks");
         assert_eq!(clicks_text(-128), "-0.5");
         assert_eq!(clicks_text(64), "+0.25");
     }

@@ -40,7 +40,7 @@ pub(super) mod spec;
 pub(crate) mod target;
 pub(crate) mod wall_handle;
 
-use amount::{clicks_text, Amount};
+use amount::Amount;
 use plan::Plan;
 use spec::{Kind, Spec};
 use target::{Hit, Target};
@@ -544,14 +544,13 @@ fn vertical_ruler(ws: &EditorWorkspace, drag: &Drag) -> String {
 
 /// The readout of a drag: what it does and by how much.
 fn readout(drag: &Drag) -> String {
-    let mut text = cap(&drag.label);
     if let Some(reason) = &drag.last.refused {
-        return format!("{text}: {reason}");
+        return format!("{}: {reason}", cap(&drag.label));
     }
     if let Some(done) = &drag.last.text {
         return done.clone();
     }
-    text += &format!(" {} clicks", clicks_text(drag.amount));
+    let mut text = cap(&amount::done_text(&drag.label, drag.amount));
     if drag.plan.is_tilt() && drag.last.deviation > 0 {
         text += &format!(
             ", rounded to the 64 lattice (up to {} off)",

@@ -12,7 +12,7 @@
 # SDK and engine examples are compiled individually with explicit PSX
 # cargo flags from this Makefile.
 
-.PHONY: help check test canaries fmt fmt-check lint lint-policy-guard runtime-numeric-guard clean clean-guest-stage run run-fast run-live run-release editor-ui-screenshot ui-screens ui-bless pgo web web-bundle web-stage-disc itch-web validate validate-repeat validate-bless \
+.PHONY: help check test canaries fmt fmt-check lint lint-policy-guard runtime-numeric-guard clean clean-guest-stage run run-fast run-live run-release editor-ui-screenshot ui-screens ui-bless preview-golden pgo web web-bundle web-stage-disc itch-web validate validate-repeat validate-bless \
         test-sdk \
         psxed assets \
 	examples hello-tri hello-tri-disc hello-input hello-input-disc hello-ot hello-ot-disc \
@@ -56,6 +56,7 @@ help:
 	@echo "    make run          - launch the desktop frontend with an optimised editor"
 	@echo "    make run-fast     - launch with faster editor rebuilds and a slower viewport"
 	@echo "    make run-live     - launch the editor with the live MCP server (EDITOR_PROJECT=projects/<name>)"
+	@echo "    make preview-golden - print the preview hashes of the reference levels after an intended change"
 	@echo "    make run-release  - launch the fully optimised desktop frontend"
 	@echo "    make editor-ui-screenshot"
 	@echo "                      - render the exact editor view to PNG without opening a window"
@@ -175,6 +176,13 @@ ui-screens:
 
 ui-bless:
 	PSXED_BLESS=1 cargo test -p psxed-ui --lib grid_screens
+
+# The 3D preview of every reference level, hashed (the GOLDEN table of
+# emu/crates/frontend/src/editor_preview/perf.rs). `make test` fails when a
+# level, the SDK or the preview changes what is drawn; after an intended
+# change this prints the table to paste over the old one.
+preview-golden:
+	PREVIEW_GOLDEN=print cargo test -p psoxide-emulator --features editor reference_levels_draw -- --nocapture 2>/dev/null | grep '^    ("'
 
 run-release:
 	cd emu && cargo run -p psoxide-emulator --features editor --release
@@ -433,7 +441,7 @@ hello-input:
 # Non-destructive memory-card hardware diagnostic (full scan + confirmed
 # write/read/power-cycle persistence test).
 hello-memcard:
-	cd sdk/examples/hello-memcard && $(SDK_EXAMPLE_CARGO_ENV) cargo build --release $(PSX_BUILD_FLAGS)
+	cd sdk/examples/hello-memcard && PSX_GATE_PROGRAM=hello-memcard $(SDK_EXAMPLE_CARGO_ENV) cargo build --release $(PSX_BUILD_FLAGS)
 	cp $(EXAMPLE_OUT)/hello-memcard.exe emu/crates/frontend/assets/examples/hello-memcard.exe
 
 # Software 64-bit integer correctness probe (signed __divdi3 is broken on-target;

@@ -97,23 +97,28 @@ pub(super) fn preview_view_rotation(camera: ViewportCameraState) -> Mat3I16 {
     }
 }
 
-/// Shared anchor that `world_to_view` subtracts from each vertex
-/// before squashing to `i16`, plus the zoom-out shift applied to both
-/// the vertices and the camera offset (see `setup_gte_for_camera`).
-/// Set per-frame to the camera anchor so the emitted vertices stay
-/// anchor-relative -- the GTE absorbs the offset via its translation
-/// register. Without this, a single 32-sector room
-/// (32 × 1024 = 32 768) sits exactly on the i16 cliff.
-static VIEW_ANCHOR: std::sync::Mutex<([i32; 3], u32)> = std::sync::Mutex::new(([0, 0, 0], 0));
+// Shared anchor that `world_to_view` subtracts from each vertex
+// before squashing to `i16`, plus the zoom-out shift applied to both
+// the vertices and the camera offset (see `setup_gte_for_camera`).
+// Set per-frame to the camera anchor so the emitted vertices stay
+// anchor-relative -- the GTE absorbs the offset via its translation
+// register. Without this, a single 32-sector room
+// (32 × 1024 = 32 768) sits exactly on the i16 cliff.
+//
+// Per thread: a frame is built on one thread from start to end, and two
+// frames built at once (the preview tests) must not move each other's anchor
+// between a vertex and the next.
+thread_local! {
+    static VIEW_ANCHOR: std::cell::Cell<([i32; 3], u32)> =
+        const { std::cell::Cell::new(([0, 0, 0], 0)) };
+}
 
 pub(super) fn set_view_anchor(anchor: [i32; 3], shift: u32) {
-    if let Ok(mut a) = VIEW_ANCHOR.lock() {
-        *a = (anchor, shift);
-    }
+    VIEW_ANCHOR.set((anchor, shift));
 }
 
 pub(super) fn view_anchor() -> ([i32; 3], u32) {
-    VIEW_ANCHOR.lock().map(|a| *a).unwrap_or(([0, 0, 0], 0))
+    VIEW_ANCHOR.get()
 }
 
 /// `view_row · world_pos` with the >>12 the GTE does internally for

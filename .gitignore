@@ -104,6 +104,7 @@ __pycache__/
 /tools/psoxide-pgo
 /tools/psoxide-size
 /tools/psoxide-hazard
+/tools/psoxide-duel
 /tools/guest_symbol_gate.sh
 /emu/crates/emulator-core
 /emu/crates/psoxide-debug-ui

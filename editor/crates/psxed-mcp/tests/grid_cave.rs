@@ -345,8 +345,10 @@ fn a_cave_is_built_with_the_natural_terrain_tools_and_played() {
             json!({"draw_far": 30, "active_radius": 12}),
         )
         .text;
+    // The lead is untouched: the 4 of the standard world profile a new
+    // project starts with.
     assert!(
-        radii.contains("draw 30 sector(s)") && radii.contains("lead 8"),
+        radii.contains("draw 30 sector(s)") && radii.contains("lead 4"),
         "{radii}"
     );
     let error = c
@@ -366,7 +368,7 @@ fn a_cave_is_built_with_the_natural_terrain_tools_and_played() {
         .stream;
     assert_eq!(
         (radii.draw_far, radii.active_radius, radii.lead_radius),
-        (30, 12, 8)
+        (30, 12, 4)
     );
     let (_, report) = psxed_project::playtest::build_package(&doc, &project);
     assert!(

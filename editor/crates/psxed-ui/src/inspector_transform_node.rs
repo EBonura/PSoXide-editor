@@ -166,7 +166,7 @@ pub(crate) fn draw_shown_by(
     }
     if changed {
         *shown_by = (!source.trim().is_empty())
-            .then(|| psxed_project::grid::LogicVisibility { source, invert });
+            .then_some(psxed_project::grid::LogicVisibility { source, invert });
     }
     changed
 }

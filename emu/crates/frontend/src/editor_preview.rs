@@ -890,15 +890,20 @@ fn preview_projected_from_engine(
 /// frames", not real-time. Good enough for inspector preview.
 static PREVIEW_START: OnceLock<Instant> = OnceLock::new();
 
-/// Tests that compare frames pin the animation clock here (a negative value
-/// leaves the wall clock in charge).
+// Tests that compare frames pin the animation clock here (a negative value
+// leaves the wall clock in charge).
+//
+// One per test thread: a pin shared by the whole process moved the clock
+// under every other preview test that happened to be running.
 #[cfg(test)]
-pub(crate) static TEST_TICK: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(-1);
+thread_local! {
+    pub(crate) static TEST_TICK: std::cell::Cell<i64> = const { std::cell::Cell::new(-1) };
+}
 
 fn preview_elapsed_vblanks() -> u32 {
     #[cfg(test)]
     {
-        let pinned = TEST_TICK.load(std::sync::atomic::Ordering::Relaxed);
+        let pinned = TEST_TICK.get();
         if pinned >= 0 {
             return pinned as u32;
         }
@@ -2470,6 +2475,9 @@ mod tests {
         let mut assets = crate::editor_assets::EditorAssets::new();
         assets.refresh(&project, &root);
 
+        // The two frames of each pair are compared packet by packet: pin the
+        // clock, or whatever animates between them is counted as the player.
+        TEST_TICK.set(77);
         let frame = |camera: ViewportCameraState, hidden: &HashSet<NodeId>| {
             build_phase1_frame(
                 &project,

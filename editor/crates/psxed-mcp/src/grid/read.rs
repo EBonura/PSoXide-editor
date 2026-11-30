@@ -737,7 +737,7 @@ fn is_no_texture_checker(bytes: &[u8]) -> bool {
     };
     let index = |x: usize, y: usize| {
         let byte = pixels[y * (width / 2) + x / 2];
-        if x % 2 == 0 {
+        if x.is_multiple_of(2) {
             byte & 15
         } else {
             byte >> 4

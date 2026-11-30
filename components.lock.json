@@ -17,6 +17,7 @@
         "tools/psoxide-size",
         "tools/psoxide-hazard",
         "tools/psoxide-dev",
+        "tools/psoxide-duel",
         "tools/psoxide-hwtest",
         "tools/psoxide-perf",
         "tools/guest_symbol_gate.sh",
@@ -33,7 +34,7 @@
     },
     "emulator": {
       "repository": "EBonura/PSoXide-emulator",
-      "revision": "cdd5a8c54d392dcb99acd7c70384dadc59f388cc",
+      "revision": "2e795ddd7afd456d05d663db35733e6644e4fed6",
       "paths": [
         "emu/crates/emulator-core",
         "emu/crates/frontend",

@@ -95,3 +95,12 @@ zz-far-s10/baked/*
 !zz-far-s10/baked/sky/chunk51.psxt
 **/.psxed-thumb.png
 **/.psxed-thumb.ppm
+# The fixture of the tool audit and tool flow tests in psxed-ui
+# (tests/tool_audit.rs, tests/tool_flows.rs): rooms built with every style,
+# so an Opening can be aimed at each kind of wall. It borrows grid-starter's
+# assets. The tests copy it; they fail on a checkout that lacks it.
+!styles-demo/
+!styles-demo/**
+# The project screen keeps its picture of a level here; never a fixture.
+**/.psxed-thumb.png
+**/.psxed-thumb.ppm

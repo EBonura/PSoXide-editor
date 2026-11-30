@@ -318,13 +318,13 @@ fn headless_device() -> Option<(wgpu::Device, wgpu::Queue)> {
 }
 
 /// Every grid reference level, from two cameras, drawn with the clock pinned.
-/// `PREVIEW_GOLDEN=print` prints the table to paste below.
+/// `make preview-golden` prints the table to paste below after an intended
+/// change to a level, to the SDK's cook or to the preview itself.
 #[test]
 fn reference_levels_draw_what_they_always_drew() {
-    use std::sync::atomic::Ordering;
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     state::reset_for_tests();
-    TEST_TICK.store(77, Ordering::Relaxed);
+    TEST_TICK.set(77);
     let mut table = Vec::new();
     for name in GOLDEN_LEVELS {
         let root = project_dir(name);
@@ -353,7 +353,7 @@ fn reference_levels_draw_what_they_always_drew() {
             table.push((*name, view, frame_hash(&frame)));
         }
     }
-    TEST_TICK.store(-1, Ordering::Relaxed);
+    TEST_TICK.set(-1);
     if std::env::var("PREVIEW_GOLDEN").as_deref() == Ok("print") {
         for (name, view, hash) in &table {
             println!("    (\"{name}\", \"{view}\", 0x{hash:016x}),");
@@ -384,22 +384,22 @@ const GOLDEN_LEVELS: &[&str] = &[
 /// recorded again when the preview began to bake the shadows and the light
 /// conversion a Play build has (every level changes: its lamps now cast).
 const GOLDEN: &[(&str, &str, u64)] = &[
-    ("grid-cathedral", "overview", 0xa5ec8faf6bb86050),
-    ("grid-cathedral", "interior", 0x4e4292124838123d),
-    ("grid-tower", "overview", 0xe690fbef02f9f4d2),
-    ("grid-tower", "interior", 0x09c4c0da6ee09679),
-    ("grid-dungeon", "overview", 0x2d404484313a660c),
-    ("grid-dungeon", "interior", 0x7d60954f323a0a4a),
-    ("grid-level008", "overview", 0x08bed2bd52d0de35),
-    ("grid-level008", "interior", 0xc484203db5545111),
-    ("grid-cave", "overview", 0x0fba51c2762f02e2),
-    ("grid-cave", "interior", 0xe7e8e9e3808a4267),
-    ("grid-sewers", "overview", 0xacb5e2f5a81a2d58),
-    ("grid-sewers", "interior", 0x32b559fce1976924),
-    ("grid-starter", "overview", 0x5e19092ac60a8532),
-    ("grid-starter", "interior", 0xc9927d84050cd864),
-    ("grid-gate", "overview", 0x3c8975736525ea90),
-    ("grid-gate", "interior", 0x90e9e5b38e249127),
+    ("grid-cathedral", "overview", 0xca8b1010cb56585b),
+    ("grid-cathedral", "interior", 0x5c86f22a10a77cf9),
+    ("grid-tower", "overview", 0x66b495ea93e65810),
+    ("grid-tower", "interior", 0x6bea78986901d167),
+    ("grid-dungeon", "overview", 0x61c19140583cfee1),
+    ("grid-dungeon", "interior", 0x87020f07f622ee6a),
+    ("grid-level008", "overview", 0xe18ca5eca802e0de),
+    ("grid-level008", "interior", 0xdfb4da5bf8dd3f73),
+    ("grid-cave", "overview", 0x53833a8b5c9a0c96),
+    ("grid-cave", "interior", 0x2f1b3657fbe7490c),
+    ("grid-sewers", "overview", 0x0023b1f4f89cb520),
+    ("grid-sewers", "interior", 0x6241bea435fed08e),
+    ("grid-starter", "overview", 0x3ba5f230a86de7f2),
+    ("grid-starter", "interior", 0x6098bac78d830b4d),
+    ("grid-gate", "overview", 0x1968d2c8324e36d7),
+    ("grid-gate", "interior", 0x0d973f83deb6b7db),
 ];
 
 fn load_level(
@@ -464,9 +464,8 @@ fn cold_hash(
 
 #[test]
 fn an_incremental_build_equals_a_cold_one_after_every_kind_of_edit() {
-    use std::sync::atomic::Ordering;
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    TEST_TICK.store(5, Ordering::Relaxed);
+    TEST_TICK.set(5);
     for name in ["grid-cathedral", "grid-tower", "grid-dungeon"] {
         let (_root, mut project, textures, assets) = load_level(name);
         let cameras = cameras(&project);
@@ -549,7 +548,7 @@ fn an_incremental_build_equals_a_cold_one_after_every_kind_of_edit() {
             }
         }
     }
-    TEST_TICK.store(-1, Ordering::Relaxed);
+    TEST_TICK.set(-1);
 }
 
 #[test]
