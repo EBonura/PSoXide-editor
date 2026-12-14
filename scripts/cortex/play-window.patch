@@ -1,0 +1,41 @@
+--- a/emu/crates/frontend/src/main.rs
++++ b/emu/crates/frontend/src/main.rs
+@@ -176,6 +176,10 @@
+     // Clap's derive API panics with a nicely-formatted message on
+     // bad arguments, which is exactly what a CLI user expects.
+     let cli = Cli::parse();
++    if cli.play.is_some() && cli.command.is_some() {
++        eprintln!("error: --play opens a window and cannot accompany a headless command");
++        std::process::exit(2);
++    }
+     if let Some(spec) = &cli.entry_state {
+         // Checked here so a typo stops the run instead of booting the default.
+         if let Err(e) = emulator_core::EntryState::from_spec(spec) {
+@@ -236,6 +240,13 @@
+     event_loop.set_control_flow(ControlFlow::Poll);
+ 
+     let mut app = Shell::new(config_dir, fullscreen, gpu_compute);
++    if let Some(path) = cli.play {
++        if let Err(error) = app.state.open_disc_path(&path) {
++            eprintln!("error: cannot play {}: {error}", path.display());
++            std::process::exit(2);
++        }
++        app.state.menu.open = false;
++    }
+     #[cfg(feature = "editor")]
+     if let Some((project_dir, view, room_orthographic, resource)) = editor_startup {
+         if let Err(error) = app
+--- a/emu/crates/frontend/src/cli.rs
++++ b/emu/crates/frontend/src/cli.rs
+@@ -114,6 +114,11 @@
+     #[arg(long)]
+     pub windowed: bool,
+ 
++    /// Open a disc or executable directly in the interactive emulator.
++    #[arg(long, value_name = "PATH")]
++    #[cfg_attr(feature = "editor", arg(conflicts_with = "editor"))]
++    pub play: Option<PathBuf>,
++
+     /// Run the shadow compute-shader rasterizer alongside the CPU
+     /// rasterizer: per frame the frontend drains the CPU's `cmd_log`
+     /// and replays each GP0 packet through the GPU compute path. This

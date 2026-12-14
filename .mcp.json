@@ -1,5 +1,34 @@
 {
   "mcpServers": {
+    "cortex-cleft": {
+      "command": ".tools/cortex/psxed-mcp",
+      "args": ["--project", "projects/cortex-cleft", "--frontend", ".tools/cortex/editor", "--scratch", ".tools/cortex/cleft-checks"],
+      "env": {
+        "CORTEX_OPAQUE_SHUTTERS": "1",
+        "PSXED_GRID_LOD_FAR": "4",
+        "PSXED_GRID_LOD_MIN_TILES": "2",
+        "PSXED_GRID_LOD_JOIN": "1",
+        "PSXED_GRID_LOD_PERCENT": "70",
+        "PSXED_GRID_LOD_REPEAT": "1"
+      }
+    },
+    "cortex-gallery": {
+      "command": ".tools/cortex/psxed-mcp",
+      "args": ["--project", "projects/cortex-gallery", "--frontend", ".tools/cortex/editor", "--scratch", ".tools/cortex/gallery-checks"],
+      "env": {
+        "CORTEX_OPAQUE_SHUTTERS": "1",
+        "PSXED_GRID_LOD_FAR": "4",
+        "PSXED_GRID_LOD_MIN_TILES": "2",
+        "PSXED_GRID_LOD_JOIN": "1",
+        "PSXED_GRID_LOD_PERCENT": "70",
+        "PSXED_GRID_FACE_BANDS": "0,11,19",
+        "PSXED_GRID_LOD_REPEAT": "1"
+      }
+    },
+    "cortex-intake": {
+      "command": ".tools/cortex/psxed-mcp",
+      "args": ["--project", "projects/cortex-intake", "--frontend", ".tools/cortex/editor", "--scratch", ".tools/cortex/intake-checks"]
+    },
     "psoxide-editor": {
       "command": "cargo",
       "args": [

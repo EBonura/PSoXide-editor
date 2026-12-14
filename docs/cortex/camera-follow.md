@@ -561,3 +561,35 @@ Graybox Reach's RAM by 9,292 bytes) prints one `camera-pose` line per camera
 update under `launch --guest-debug-log`: tick, player, eye, focus, yaw, pitch,
 boom, pull-in, stick, lift, the squeeze and sight lift goals, the escape offset
 and goal, and the number of point traces the update spent.
+
+### Torso occlusion under a low ceiling
+
+The Gallery corner can leave the entire 208-unit camera arm clear while a
+rib blocks the lower sight line. In the earlier build, lifting to look over
+the rib put the arm into the ceiling. At tick 662 the arm shortened from
+208 to 113 while the player was still. It reached 106 a few ticks later.
+
+When a new sight lift would start with a clear arm, the camera now checks
+the raised view at the pitch cap. If the arm would lose more than a quarter
+of its length, the camera keeps the ordinary view and restarts the sight
+patience interval. The lower body may remain partly obscured. The existing
+collision solve still handles actual contact, and lock-on remains separate.
+
+With a Stride diagnostic disc installed, run
+`python3 scripts/cortex/check-stride.py`. Its corner replay holds Circle,
+turns left at poll 582 and presses forward at 670. It verifies wall contact,
+camera distance, single-axis eye movement and yaw over ticks 580–785.
+The engine test
+`sight_lift_waits_under_a_low_ceiling_then_retries_in_the_open`
+also removes the ceiling while keeping the low obstacle in place to verify
+that sight lift can resume.
+
+The release replay over pad polls 580 through 785 presented 101 frames
+in 206 refreshes, up from 94. Neither run had a gap of four refreshes.
+The diagnostic replay matched player coordinates and input yaw on all
+612 shared ticks. Peak camera traces stayed at six. For the same 206
+simulation ticks, total camera traces fell from 1,117 to 919.
+
+The retrained layout measured 23.48 FPS in combat, 23.82 in sprint,
+23.30 in rush, 22.95 in turn and 29.30 in transfer. These are lower
+than the previous release by 0.08, 0.14, 0.11, 0.07 and 0.23 FPS.

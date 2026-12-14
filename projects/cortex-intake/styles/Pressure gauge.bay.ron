@@ -1,0 +1,509 @@
+(
+    size: (3, 3),
+    reference: 3072,
+    leaves: [
+        ((
+            level: 2,
+            x: 0,
+            z: 0,
+        ), (
+            floor: Some((
+                heights: (1376, 1376, 1376, 1376),
+                split: NwSe,
+                tri_a: (
+                    material: Some((238)),
+                ),
+            )),
+            ceiling: Some((
+                heights: (2336, 2336, 2336, 2336),
+                split: NwSe,
+                tri_a: (
+                    material: Some((236)),
+                ),
+            )),
+            wall_material: Some((236)),
+        )),
+        ((
+            level: 2,
+            x: 0,
+            z: 4,
+        ), (
+            floor: Some((
+                heights: (928, 928, 928, 928),
+                split: NwSe,
+                tri_a: (
+                    material: Some((239)),
+                ),
+            )),
+            ceiling: Some((
+                heights: (2784, 2784, 2784, 2784),
+                split: NwSe,
+                tri_a: (
+                    material: Some((236)),
+                ),
+            )),
+            wall_material: Some((236)),
+        )),
+        ((
+            level: 2,
+            x: 4,
+            z: 0,
+        ), (
+            floor: Some((
+                heights: (1312, 1312, 1312, 1312),
+                split: NwSe,
+                tri_a: (
+                    material: Some((237)),
+                ),
+            )),
+            ceiling: Some((
+                heights: (2400, 2400, 2400, 2400),
+                split: NwSe,
+                tri_a: (
+                    material: Some((236)),
+                ),
+            )),
+            wall_material: Some((236)),
+        )),
+        ((
+            level: 2,
+            x: 8,
+            z: 0,
+        ), (
+            floor: Some((
+                heights: (1376, 1376, 1376, 1376),
+                split: NwSe,
+                tri_a: (
+                    material: Some((238)),
+                ),
+            )),
+            ceiling: Some((
+                heights: (2336, 2336, 2336, 2336),
+                split: NwSe,
+                tri_a: (
+                    material: Some((236)),
+                ),
+            )),
+            wall_material: Some((236)),
+        )),
+        ((
+            level: 2,
+            x: 4,
+            z: 4,
+        ), (
+            floor: Some((
+                heights: (864, 864, 864, 864),
+                split: NwSe,
+                tri_a: (
+                    material: Some((237)),
+                ),
+            )),
+            ceiling: Some((
+                heights: (2848, 2848, 2848, 2848),
+                split: NwSe,
+                tri_a: (
+                    material: Some((236)),
+                ),
+            )),
+            wall_material: Some((236)),
+        )),
+        ((
+            level: 2,
+            x: 8,
+            z: 4,
+        ), (
+            floor: Some((
+                heights: (928, 928, 928, 928),
+                split: NwSe,
+                tri_a: (
+                    material: Some((239)),
+                ),
+            )),
+            ceiling: Some((
+                heights: (2784, 2784, 2784, 2784),
+                split: NwSe,
+                tri_a: (
+                    material: Some((236)),
+                ),
+            )),
+            wall_material: Some((236)),
+        )),
+        ((
+            level: 2,
+            x: 0,
+            z: 8,
+        ), (
+            floor: Some((
+                heights: (512, 0, 0, 512),
+                split: NwSe,
+                tri_a: (
+                    material: Some((239)),
+                ),
+            )),
+            ceiling: Some((
+                heights: (3456, 4352, 4352, 3456),
+                split: NwSe,
+                tri_a: (
+                    material: Some((236)),
+                ),
+            )),
+            wall_material: Some((236)),
+        )),
+        ((
+            level: 2,
+            x: 4,
+            z: 8,
+        ), (
+            floor: Some((
+                heights: (0, 0, 0, 0),
+                split: NwSe,
+                tri_a: (
+                    material: Some((237)),
+                ),
+            )),
+            ceiling: Some((
+                heights: (4352, 4352, 4352, 4352),
+                split: NwSe,
+                tri_a: (
+                    material: Some((236)),
+                ),
+            )),
+            wall_material: Some((236)),
+        )),
+        ((
+            level: 2,
+            x: 8,
+            z: 8,
+        ), (
+            floor: Some((
+                heights: (0, 512, 512, 0),
+                split: NwSe,
+                tri_a: (
+                    material: Some((239)),
+                ),
+            )),
+            ceiling: Some((
+                heights: (4352, 3456, 3456, 4352),
+                split: NwSe,
+                tri_a: (
+                    material: Some((236)),
+                ),
+            )),
+            wall_material: Some((236)),
+        )),
+    ],
+    edges: [
+        ((
+            x: 0,
+            z: 0,
+            axis: X,
+            len: 4,
+        ), (
+            band_set: Some(0),
+        )),
+        ((
+            x: 0,
+            z: 0,
+            axis: Z,
+            len: 4,
+        ), (
+            band_set: Some(1),
+        )),
+        ((
+            x: 0,
+            z: 4,
+            axis: X,
+            len: 4,
+        ), (
+            band_set: Some(2),
+        )),
+        ((
+            x: 0,
+            z: 4,
+            axis: Z,
+            len: 4,
+        ), (
+            band_set: Some(3),
+        )),
+        ((
+            x: 0,
+            z: 8,
+            axis: X,
+            len: 4,
+        ), (
+            band_set: Some(3),
+        )),
+        ((
+            x: 0,
+            z: 8,
+            axis: Z,
+            len: 4,
+        ), (
+            band_set: Some(3),
+        )),
+        ((
+            x: 0,
+            z: 12,
+            axis: X,
+            len: 4,
+        ), (
+            band_set: Some(2),
+        )),
+        ((
+            x: 4,
+            z: 0,
+            axis: X,
+            len: 4,
+        ), (
+            band_set: Some(0),
+        )),
+        ((
+            x: 4,
+            z: 0,
+            axis: Z,
+            len: 4,
+        ), (
+            band_set: Some(3),
+        )),
+        ((
+            x: 4,
+            z: 4,
+            axis: X,
+            len: 4,
+        ), (
+            band_set: Some(2),
+        )),
+        ((
+            x: 4,
+            z: 4,
+            axis: Z,
+            len: 4,
+        ), (
+            band_set: Some(3),
+        )),
+        ((
+            x: 4,
+            z: 8,
+            axis: X,
+            len: 4,
+        ), (
+            band_set: Some(3),
+        )),
+        ((
+            x: 4,
+            z: 12,
+            axis: X,
+            len: 4,
+        ), (
+            band_set: Some(2),
+        )),
+        ((
+            x: 8,
+            z: 0,
+            axis: X,
+            len: 4,
+        ), (
+            band_set: Some(0),
+        )),
+        ((
+            x: 8,
+            z: 0,
+            axis: Z,
+            len: 4,
+        ), (
+            band_set: Some(3),
+        )),
+        ((
+            x: 8,
+            z: 4,
+            axis: X,
+            len: 4,
+        ), (
+            band_set: Some(2),
+        )),
+        ((
+            x: 8,
+            z: 4,
+            axis: Z,
+            len: 4,
+        ), (
+            band_set: Some(3),
+        )),
+        ((
+            x: 8,
+            z: 8,
+            axis: X,
+            len: 4,
+        ), (
+            band_set: Some(3),
+        )),
+        ((
+            x: 8,
+            z: 12,
+            axis: X,
+            len: 4,
+        ), (
+            band_set: Some(2),
+        )),
+        ((
+            x: 12,
+            z: 0,
+            axis: Z,
+            len: 4,
+        ), (
+            band_set: Some(1),
+        )),
+        ((
+            x: 12,
+            z: 4,
+            axis: Z,
+            len: 4,
+        ), (
+            band_set: Some(3),
+        )),
+        ((
+            x: 12,
+            z: 8,
+            axis: Z,
+            len: 4,
+        ), (
+            band_set: Some(3),
+        )),
+    ],
+    bands: [
+        (
+            name: "Gauge / horizon",
+            lines: [
+                Abs(1440),
+                Abs(1728),
+                Abs(1984),
+                Abs(2240),
+            ],
+            bands: [
+                (
+                    material: Some((239)),
+                ),
+                (
+                    material: Some((238)),
+                ),
+                (
+                    material: Some((390)),
+                    uv: (
+                        offset_texels: (0, 0),
+                        rotation_deg: 0,
+                        scale_q8: (256, 256),
+                        mode: Fit(
+                            repeats_q4: (16, 16),
+                        ),
+                    ),
+                ),
+                (
+                    material: Some((238)),
+                ),
+                (
+                    material: Some((239)),
+                ),
+            ],
+        ),
+        (
+            name: "Portal / foot",
+            lines: [
+                Bottom(256),
+                Bottom(512),
+                Top(160),
+            ],
+            bands: [
+                (
+                    material: Some((242)),
+                ),
+                (
+                    material: Some((243)),
+                ),
+                (
+                    material: Some((239)),
+                ),
+                (
+                    material: Some((242)),
+                ),
+            ],
+        ),
+        (
+            name: "Portal / cut silver",
+            lines: [
+                Bottom(96),
+                Top(96),
+            ],
+            bands: [
+                (
+                    material: Some((358)),
+                    uv: (
+                        offset_texels: (0, 0),
+                        rotation_deg: 0,
+                        scale_q8: (256, 256),
+                        mode: World(
+                            texels_per_sector: (32, 32),
+                        ),
+                    ),
+                ),
+                (
+                    material: Some((236)),
+                    uv: (
+                        offset_texels: (0, 0),
+                        rotation_deg: 0,
+                        scale_q8: (256, 256),
+                        mode: World(
+                            texels_per_sector: (32, 32),
+                        ),
+                    ),
+                ),
+                (
+                    material: Some((358)),
+                    uv: (
+                        offset_texels: (0, 0),
+                        rotation_deg: 0,
+                        scale_q8: (256, 256),
+                        mode: World(
+                            texels_per_sector: (32, 32),
+                        ),
+                    ),
+                ),
+            ],
+        ),
+        (
+            name: "Service",
+            lines: [
+                Bottom(192),
+                Bottom(704),
+                Bottom(896),
+                Top(320),
+            ],
+            bands: [
+                (
+                    material: Some((238)),
+                ),
+                (
+                    material: Some((236)),
+                ),
+                (
+                    material: Some((239)),
+                ),
+                (
+                    material: Some((358)),
+                ),
+                (
+                    material: Some((236)),
+                ),
+            ],
+        ),
+    ],
+    materials: [
+        ((238), "SF / Rib flange"),
+        ((236), "SF / Black panel"),
+        ((239), "SF / Rib web"),
+        ((237), "SF / Grey plate"),
+        ((390), "Intake / gauge"),
+        ((242), "SF / Rib side"),
+        ((243), "SF / Rib foot lamp"),
+        ((358), "SF / Lip steel"),
+    ],
+)

@@ -88,7 +88,7 @@ impl EditorServer {
     }
 
     #[rmcp::tool(
-        description = "Full detail for one node: kind, world position, rotation, parent, children, and its kind payload as RON. The RON is what set_node takes back. Node positions are EDITOR units; a grid sector is 1024 grid units = the world's sector_editor_units (grid_rooms prints it)."
+        description = "Full detail for one node: kind, world position, floor-anchored trigger bounds, rotation, parent, children, and its kind payload as RON. The RON is what set_node takes back. Node positions are EDITOR units; a grid sector is 1024 grid units = the world's sector_editor_units (grid_rooms prints it)."
     )]
     async fn get_node(
         &self,

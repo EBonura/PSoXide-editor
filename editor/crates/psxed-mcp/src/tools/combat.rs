@@ -39,8 +39,35 @@ struct CombatWindowsReq {
     windows_ron: String,
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+struct ClipMotionReq {
+    /// Animation Clip resource ID, not the Animation Set or model.
+    clip: u64,
+    /// Inspect the Gallery Stride preview replacement for travel, walk or sprint.
+    stride_preview: Option<bool>,
+}
+
 #[rmcp::tool_router(router = combat_router, vis = "pub(super)")]
 impl EditorServer {
+    #[rmcp::tool(
+        description = "Inspect a player or enemy animation clip. Reports each joint's parent-relative angular travel, largest step and loop seam in degrees. Reads the source clip before runtime layering. For Gallery Stride set stride_preview true with clip 74 for walk, 73 for travel or 77 for sprint."
+    )]
+    async fn animation_joint_motion(
+        &self,
+        Parameters(req): Parameters<ClipMotionReq>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let text = self.with(|workspace| {
+            let root = workspace.root().to_path_buf();
+            psxed_mcp::motion::inspect(
+                workspace.document()?,
+                &root,
+                req.clip,
+                req.stride_preview.unwrap_or(false),
+            )
+        })?;
+        Ok(text_result(text))
+    }
+
     #[rmcp::tool(
         description = "Read the prototype combat rules: shared Energy gains/costs, floating duration/rearm, poise openings, damage multipliers and controls. Rates are 60 Hz simulation values, not measured frame rate. Use combat_duel for ground coverage; arches require a separate aerial replay."
     )]

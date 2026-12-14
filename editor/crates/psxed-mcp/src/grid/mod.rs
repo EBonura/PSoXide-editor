@@ -29,6 +29,7 @@ pub mod planes;
 pub mod read;
 pub mod rock;
 pub mod rooms;
+pub mod seams;
 pub mod storeys;
 pub mod verbs;
 pub mod walls;

@@ -137,6 +137,21 @@ pub fn get_node(
         "position: [{:.0}, {:.0}, {:.0}]",
         translation[0], translation[1], translation[2]
     );
+    if let NodeKind::Logic {
+        kind: psxed_project::LogicNodeKind::TriggerVolume { size },
+        ..
+    } = &node.kind
+    {
+        // Match push_logic_node's floor anchor and integer half extents.
+        let [x, y, z] = translation.map(|v| i64::from(v.round() as i32));
+        let [w, h, d] = size.map(i64::from);
+        let min = [x - w / 2, y, z - d / 2];
+        let max = [x + w / 2, y + h, z + d / 2];
+        let _ = writeln!(
+            out,
+            "trigger bounds (editor units, Y starts at floor): min {min:?}, max {max:?}"
+        );
+    }
     let rotation = node.transform.rotation_degrees;
     let _ = writeln!(
         out,
@@ -168,6 +183,31 @@ pub fn get_node(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trigger_bounds_start_at_the_floor() {
+        let mut project = ProjectDocument::starter();
+        let scene = &mut project.scenes[0];
+        let id = scene.add_node(
+            scene.root,
+            "Test threshold",
+            NodeKind::Logic {
+                kind: psxed_project::LogicNodeKind::TriggerVolume {
+                    size: [5760, 6400, 11840],
+                },
+                target: "gate".into(),
+                killtarget: String::new(),
+                master: String::new(),
+                delay_ticks: 0,
+                wait_ticks: -1,
+                enabled: true,
+                persistent: false,
+            },
+        );
+        scene.node_mut(id).unwrap().transform.translation = [14720., 3840., -23040.];
+        let detail = get_node(&project, Some(0), "Test threshold").unwrap();
+        assert!(detail.contains("min [11840, 3840, -28960], max [17600, 10240, -17120]"));
+    }
 
     /// The round trip these tools rest on: a node kind survives RON in both
     /// directions. If that ever stops holding, every entity tool is unsound.

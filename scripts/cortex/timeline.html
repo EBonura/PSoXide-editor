@@ -1,0 +1,115 @@
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cortex Ignition / Route profile</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:4vw;max-width:1220px;background:#080f17;color:#edf7ff;font:15px system-ui}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{letter-spacing:2px;color:#85dedf;font:14px monospace}main{display:grid;grid-template-columns:1.5fr 1fr;align-items:center;gap:4%;margin:26px 0}
+canvas{width:100%;image-rendering:pixelated;background:#010609}h1{font-size:2.5rem;margin:4px 0 15px;font-weight:520}h2{font-size:1rem;font-weight:550}small,p{color:#9db1c4;line-height:1.5}strong{font:14px monospace}meter{width:100%;display:block;height:5px;appearance:none;background:#1c2c3b;border:none;margin:7px 0 13px}meter::-webkit-meter-bar{background:none;border:none}meter::-webkit-meter-optimum-value{background:#81d7d6}
+#bars{height:125px;border-top:1px dashed #8a9dae;display:flex;gap:3px}button{background:transparent;border:0;cursor:pointer;color:inherit;flex:1;padding:0;display:flex;align-items:end}button i{width:100%;background:#426779}button:hover i,button:focus i{background:#94d9dc}button[aria-pressed=true] i{background:#ffb26c}button[aria-pressed=true]{background:#352719}#meta{padding:12px 0;color:#aec7d4;font:13px monospace}footer{border-top:1px solid #22323e;margin-top:20px}@media(max-width:740px){main{display:block}header{font-size:11px}h1{font-size:2rem}#bars{height:80px}}
+#pace{display:flex;gap:2px;height:58px;align-items:end;margin:6px 0}
+#pace button{background:#81d7d6;min-width:0;justify-content:center;color:#061016;font:bold 12px monospace}
+#pace button.late{background:#ffb26c}
+#pace button:is(:hover,:focus,[aria-pressed=true]){background:white}
+#jump{flex:none;border:1px solid #51747f;padding:7px 12px;color:#a7ebef;border-radius:3px}
+#jump:hover{background:#15323f}
+#jump[hidden]{display:none}
+#detail{margin:4px 0 20px;font:13px monospace;color:#aec7d4}
+@media(max-width:600px){#pace button{font-size:9px}.row{flex-wrap:wrap;gap:5px}}
+#group{background:#132531;color:#edf7ff;border:1px solid #51747f;padding:6px;font:inherit}
+table{width:100%;font:13px monospace;border-collapse:collapse}
+th,td{padding:8px 4px;text-align:right;border-bottom:1px solid #22323e}
+th:first-child,td:first-child{text-align:left;overflow-wrap:anywhere}
+th{color:#99b4c8}td:last-child{color:#85dedf}
+#ranked{max-height:340px;overflow:auto}
+#ranked thead{position:sticky;top:0;background:#10202d}
+</style>
+<header><b>CORTEX IGNITION</b><span>PS1 &nbsp; / &nbsp; ROUTE PROFILE</span></header>
+<main><div><canvas width="320" height="240" aria-label="Replay frame"></canvas><div class="row" id="meta"></div></div>
+<section><small id="location"></small><h1 id="speed"></h1><h2>Instruction samples</h2><div id="stats"></div></section></main>
+<div class="row"><h2>Frame duration in VBlanks</h2><small id="paceSummary"></small></div>
+<div id="pace" role="group" aria-label="Individual display intervals"></div>
+<div id="detail" aria-live="polite"></div>
+<div class="row"><h2>Select a 100-tick interval</h2><small>30 FPS target</small></div><div id="bars"></div>
+<div class="row"><small id="begin"></small><small>← &nbsp; Use arrow keys &nbsp; →</small><small id="end"></small></div>
+<div class="row"><p id="streak"></p><button id="jump" hidden>Show start of run</button></div>
+<section aria-label="Function samples">
+<div class="row"><h2>Functions in this interval</h2><select id="group" aria-label="Sample group"><option value="-1">All groups</option></select></div>
+<p id="portion"></p>
+<div id="ranked"><table><thead><tr><th>Function</th><th>Samples</th><th>Window %</th></tr></thead><tbody id="functions"></tbody></table></div>
+</section>
+<footer><p>Each upper bar shows one frame ending in the selected window. Amber frames exceeded two VBlanks. Select a frame for exact ticks and controller polls. The image and CPU samples describe the whole window. The capture is near its midpoint.</p><p>Lower columns measure display changes against emulator bus time. Instruction samples exclude time spent waiting on hardware.</p></footer>
+<script>
+const data=[__DATA__], labels=['Grid drawing','Facet reflections','Collision and traversal','Other 3D and animation','Controller','Unmapped','Other code'];
+const el=id=>document.getElementById(id),ctx=document.querySelector('canvas').getContext('2d');
+let chosen=data.reduce((lowest,v,i)=>v[2]<data[lowest][2]?i:lowest,0);
+const [begin,end,from,to,count]=__LATE__;
+if(count){
+ el('streak').textContent='Longest late run · '+count+' frames over '+(end-begin)+' VBlanks · polls '+from+'–'+to;
+ el('jump').hidden=false;
+ el('jump').onclick=()=>{show(Math.floor((begin-data[0][0])/100));el('bars').children[chosen].focus()};
+}else el('streak').textContent='No late frames in the plotted windows.';
+const frames=data.flatMap(row=>row[6]);
+function showPacing(tick){
+ const pace=el('pace');
+ pace.replaceChildren();
+ let late=0,peak=0,worst;
+ for(let i=1;i<frames.length;i++){
+  const [last,q]=frames[i], [first,p]=frames[i-1];
+  if(last<tick || last>=tick+100)continue;
+  const gap=last-first,b=document.createElement('button');
+  b.textContent=gap;
+  b.style.height=Math.min(100,100*gap/6)+'%';
+  if(gap>2){late++;b.className='late'}
+  b.title='Ticks '+first+'–'+last+' · polls '+p+'–'+q+' · '+gap+' VBlanks';
+  b.setAttribute('aria-label',b.title);
+  b.onclick=()=>{
+   for(const other of pace.children)other.setAttribute('aria-pressed',other===b);
+   el('detail').textContent=b.title;
+  };
+  pace.appendChild(b);
+  if(gap>peak){peak=gap;worst=b}
+ }
+ el('paceSummary').textContent=late+' of '+pace.children.length+' late';
+ if(worst)worst.click();else el('detail').textContent='No complete frame intervals';
+}
+const group=el('group');
+labels.forEach((label,i)=>group.add(new Option(label,String(i))));
+group.onchange=showFunctions;
+function showFunctions(){
+ const [tick,,,,samples,,,rows]=data[chosen],total=samples.reduce((a,b)=>a+b);
+ const body=el('functions'),filter=Number(group.value);
+ body.replaceChildren();
+ let count=0;
+ for(const [category,n,name] of rows){
+  if(filter!==-1 && category!==filter)continue;
+  count+=n;
+  const row=body.insertRow();
+  row.insertCell().textContent=name;
+  row.insertCell().textContent=n.toLocaleString();
+  row.insertCell().textContent=(n*100/total).toFixed(2)+'%';
+ }
+ el('portion').textContent='Ticks '+tick+'–'+(tick+99)+' · '+count.toLocaleString()+' of '+total.toLocaleString()+' samples · '+(count*100/total).toFixed(1)+'%';
+ el('ranked').scrollTop=0;
+}
+function show(index){
+ chosen=index;
+ showFunctions();
+ const [tick,poll,fps,shot,samples,pixels]=data[index],sum=samples.reduce((a,b)=>a+b);
+ const img=ctx.createImageData(320,240);
+ for(let i=0,j=0;i<pixels.length;i+=2){img.data[j++]=parseInt(pixels.slice(i,i+2),16);if(j%4===3)img.data[j++]=255}
+ ctx.putImageData(img,0,0);
+ el('speed').textContent=fps.toFixed(2)+' FPS';
+ showPacing(tick);
+ el('location').textContent='Ticks '+tick+'–'+(tick+99)+'  ·  '+(fps?(1000/fps).toFixed(1)+' ms per frame':'No display changes');
+ el('meta').textContent='Capture '+shot+'   /   Interval begins at input poll '+poll;
+ el('stats').replaceChildren();
+ samples.forEach((n,i)=>{const pct=n*100/sum;el('stats').insertAdjacentHTML('beforeend','<div class="row"><span>'+labels[i]+'</span><strong>'+pct.toFixed(1)+'%</strong></div><meter min="0" max="100" value="'+pct+'"></meter>')});
+ [...el('bars').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===chosen));
+}
+data.forEach(([tick,poll,fps],i)=>{
+ const b=document.createElement('button');b.title='Tick '+tick+' · '+fps+' FPS';b.setAttribute('aria-label',b.title);
+ b.innerHTML='<i style="height:'+Math.min(100,100*fps/30)+'%"></i>';b.onclick=()=>show(i);el('bars').appendChild(b);
+});
+el('begin').textContent='Tick '+data[0][0];el('end').textContent='Tick '+(data.at(-1)[0]+99);
+document.onkeydown=e=>{if(e.target===group)return;if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();show(Math.min(data.length-1,Math.max(0,chosen+(e.key==='ArrowRight'?1:-1))));el('bars').children[chosen].focus()}};
+show(chosen);
+</script>

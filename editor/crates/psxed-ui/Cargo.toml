@@ -6,6 +6,9 @@ license = "GPL-2.0-or-later"
 repository = "https://github.com/EBonura/PSoXide-editor"
 description = "Reusable egui workspace panels for the PSoXide editor."
 
+[features]
+traversal = []
+
 [dependencies]
 egui = "0.31"
 image = { version = "0.25", default-features = false, features = ["png"] }

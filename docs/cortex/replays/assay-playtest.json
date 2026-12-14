@@ -1,0 +1,30 @@
+{
+  "warmup_polls": 0,
+  "telemetry": false,
+  "grapple_landing": [16352, 4880, -34560],
+  "frames": [2260, 2420, 2465, 2510, 2640, 2740, 2800, 2900],
+  "route": [
+    {"polls": 450},
+    {"polls": 190, "dir": "forward"},
+    {"polls": 196, "dir": "left"},
+    {"polls": 1344, "dir": "forward"},
+    {"polls": 33, "dir": "right"},
+    {"polls": 87, "dir": "forward"},
+    {"polls": 15, "buttons": ["triangle"]},
+    {"polls": 35},
+    {"polls": 10, "buttons": ["l2"]},
+    {"polls": 4, "buttons": ["l2"], "camera": [1, 1]},
+    {"polls": 25, "buttons": ["l2"], "camera": [0, 1]},
+    {"polls": 56, "buttons": ["l2"]},
+    {"polls": 16, "buttons": ["l2", "r2"]},
+    {"polls": 99, "buttons": ["l2"]},
+    {"polls": 12, "buttons": ["circle"]},
+    {"polls": 4},
+    {"polls": 15, "camera": [0, -1]},
+    {"polls": 74},
+    {"polls": 77, "dir": "right"},
+    {"polls": 41, "dir": "forward"},
+    {"polls": 111, "dir": "left"},
+    {"polls": 66}
+  ]
+}

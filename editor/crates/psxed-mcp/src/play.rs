@@ -221,6 +221,8 @@ pub struct RouteRun {
     pub report: RunReport,
     /// The emulator's per-tick log, CSV.
     pub route_csv: String,
+    /// Optional emulator counters per route tick.
+    pub cpu_cycles_csv: Option<String>,
     /// Guest telemetry per frame, CSV, when the disc had telemetry.
     pub profile_csv: Option<String>,
     /// Captured frames: route tick and PPM path, ascending.
@@ -242,6 +244,30 @@ pub fn run_route(
     frame_interval: u32,
     guest_log: bool,
 ) -> Result<RouteRun, String> {
+    run_route_with_cycles(
+        frontend,
+        cue,
+        work,
+        tape,
+        polls,
+        frame_interval,
+        guest_log,
+        false,
+    )
+}
+
+/// Run a route with optional host CPU counters.
+#[allow(clippy::too_many_arguments)]
+pub fn run_route_with_cycles(
+    frontend: &Path,
+    cue: &Path,
+    work: &Path,
+    tape: &Path,
+    polls: u32,
+    frame_interval: u32,
+    guest_log: bool,
+    cpu_cycles: bool,
+) -> Result<RouteRun, String> {
     let shots = work.join("frames");
     let _ = std::fs::remove_dir_all(&shots);
     std::fs::create_dir_all(&shots)
@@ -251,6 +277,10 @@ pub fn run_route(
     let profile_log = work.join("profile.csv");
     let mut command = Command::new(frontend);
     command.arg("launch");
+    let cycles_log = shots.join("cycles.csv");
+    if cpu_cycles {
+        command.arg("--cpu-cycle-profile-log").arg(&cycles_log);
+    }
     if guest_log {
         command.arg("--guest-debug-log");
     }
@@ -303,6 +333,14 @@ pub fn run_route(
     Ok(RouteRun {
         report: parse_report(&text),
         log: text.clone(),
+        cpu_cycles_csv: if cpu_cycles {
+            Some(
+                std::fs::read_to_string(&cycles_log)
+                    .map_err(|e| format!("read CPU profile {}: {e}", cycles_log.display()))?,
+            )
+        } else {
+            None
+        },
         route_csv: std::fs::read_to_string(&route_log)
             .map_err(|error| format!("read {}: {error}", route_log.display()))?,
         profile_csv: std::fs::read_to_string(&profile_log).ok(),

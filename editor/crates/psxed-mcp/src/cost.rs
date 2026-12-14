@@ -14,6 +14,9 @@
 //! project measures against (`psoxide-perf cortex-30fps-report`).
 
 use std::fmt::Write as _;
+mod groups;
+mod pressure;
+pub use pressure::compare_windows;
 
 /// Cycles in two vblanks, the work budget of one 30 fps frame.
 pub const TWO_VBLANK_CYCLES: i64 = 1_128_960;
@@ -21,15 +24,16 @@ pub const TWO_VBLANK_CYCLES: i64 = 1_128_960;
 pub const ONE_VBLANK_CYCLES: i64 = TWO_VBLANK_CYCLES / 2;
 const NTSC_HZ: f64 = 60.0;
 
-/// A CSV parsed to named integer columns. Empty cells read as zero.
+/// A CSV parsed to named integer columns. Timing columns are mandatory
+/// on every row when present in the header.
 pub struct Table {
     header: Vec<String>,
     rows: Vec<Vec<i64>>,
 }
 
 impl Table {
-    /// Parse `text`. Non-numeric cells read as zero, since both logs carry a
-    /// few text columns the cost maths never touches.
+    /// Parse `text`. Non-numeric cells outside cadence fields read as zero
+    /// because both logs carry text columns the cost maths never touches.
     pub fn parse(text: &str) -> Result<Self, String> {
         let mut lines = text.lines();
         let header: Vec<String> = lines
@@ -38,14 +42,24 @@ impl Table {
             .split(',')
             .map(|c| c.trim().to_string())
             .collect();
+        let timing = ["port1_polls", "display_start_changed", "bus_cycle_delta"]
+            .map(|name| header.iter().position(|h| h == name));
         let rows = lines
-            .filter(|l| !l.trim().is_empty())
-            .map(|l| {
-                l.split(',')
-                    .map(|c| c.trim().parse::<i64>().unwrap_or(0))
-                    .collect()
+            .enumerate()
+            .filter(|(_, l)| !l.trim().is_empty())
+            .map(|(i, l)| {
+                let fields = l
+                    .split(',')
+                    .map(|c| c.trim().parse::<i64>())
+                    .collect::<Vec<_>>();
+                for &column in timing.iter().flatten() {
+                    if !matches!(fields.get(column), Some(Ok(_))) {
+                        return Err(format!("Invalid {} on CSV line {}", header[column], i + 2));
+                    }
+                }
+                Ok(fields.into_iter().map(|v| v.unwrap_or(0)).collect())
             })
-            .collect();
+            .collect::<Result<_, String>>()?;
         Ok(Self { header, rows })
     }
 
@@ -127,70 +141,158 @@ fn cycle_at_poll(route: &Table, poll: u64) -> i64 {
 
 /// Cadence from the route log over the polls `from_poll..`.
 pub fn route_summary(route: &Table, from_poll: u64) -> Result<String, String> {
+    route_window(route, from_poll, None)
+}
+
+/// Use display changes for frame counts and the emulated bus for elapsed time.
+/// Intervals are complete only when both flips fall inside the poll window.
+pub fn route_window(
+    route: &Table,
+    from_poll: u64,
+    end_poll: Option<u64>,
+) -> Result<String, String> {
+    measure_window(route, from_poll, end_poll).map(|m| m.report)
+}
+
+struct Measurement {
+    bounds: (u64, u64),
+    fps: f64,
+    report: String,
+}
+
+/// Compare a complete poll interval. Validate the input recording before
+/// reporting deltas, since paths with different combat give misleading gains.
+pub fn compare_cadence(
+    before: (&Table, &[u8]),
+    after: (&Table, &[u8]),
+    first: u64,
+    end: u64,
+) -> Result<String, String> {
+    if before.1.is_empty() || before.1 != after.1 {
+        return Err("Expected identical nonempty tape.csv files for both runs".into());
+    }
+    let a = measure_window(before.0, first, Some(end))?;
+    let b = measure_window(after.0, first, Some(end))?;
+    if a.bounds != (first, end - 1) || a.bounds != b.bounds {
+        return Err(format!(
+            "Both runs must cover polls {first} through {}. Recorded {:?} and {:?}.",
+            end - 1,
+            a.bounds,
+            b.bounds
+        ));
+    }
+    Ok(format!(
+        "Candidate change {:+.3} FPS at emulated bus time. Matching input tapes.\nReference\n{}Candidate\n{}",
+        b.fps-a.fps,a.report,b.report
+    ))
+}
+
+fn measure_window(
+    route: &Table,
+    from_poll: u64,
+    end_poll: Option<u64>,
+) -> Result<Measurement, String> {
+    if end_poll.is_some_and(|end| end <= from_poll) {
+        return Err("Expected first_poll < end_poll".into());
+    }
     let (Some(polls), Some(flip), Some(delta)) = (
         route.col("port1_polls"),
         route.col("display_start_changed"),
         route.col("bus_cycle_delta"),
     ) else {
-        return Err(
-            "the route log has no port1_polls, display_start_changed or bus_cycle_delta column"
-                .to_string(),
-        );
+        return Err("Missing route cadence columns".into());
     };
-    let first = (0..route.len())
-        .find(|&r| route.get(r, polls) as u64 >= from_poll)
-        .ok_or("the run ended before the route started")?;
-    let ticks = route.len() - first;
-    if ticks < 2 {
-        return Err("the route window is too short to measure".to_string());
-    }
-    // Cycles and vblanks between presentation flips.
     let mut periods_cycles = Vec::new();
     let mut periods_ticks = Vec::new();
-    let (mut acc_cycles, mut acc_ticks) = (0i64, 0i64);
-    let mut flips = 0usize;
-    for r in first..route.len() {
-        acc_cycles += route.get(r, delta);
-        acc_ticks += 1;
-        if route.get(r, flip) != 0 {
-            flips += 1;
-            periods_cycles.push(acc_cycles);
-            periods_ticks.push(acc_ticks);
-            acc_cycles = 0;
-            acc_ticks = 0;
+    let mut ticks = 0i64;
+    let mut cycles = 0i64;
+    let mut last_flip = None;
+    let mut previous_poll = 0;
+    let mut first_seen = None;
+    let mut last_seen = 0;
+    let mut worst = (0, 0, 0, 0usize);
+    let route_tick = route.col("route_tick");
+    for r in 0..route.len() {
+        let poll = u64::try_from(route.get(r, polls)).map_err(|_| "Negative poll")?;
+        let elapsed = route.get(r, delta);
+        let changed = route.get(r, flip);
+        if poll < previous_poll || !matches!(changed, 0 | 1) || elapsed <= 0 {
+            // The emulator records the initial display before the first refresh.
+            if r == 0 && elapsed == 0 && changed == 0 {
+                continue;
+            }
+            return Err(format!("Invalid route timing on CSV line {}", r + 2));
+        }
+        previous_poll = poll;
+        if poll < from_poll || end_poll.is_some_and(|end| poll >= end) {
+            continue;
+        }
+        first_seen.get_or_insert(poll);
+        last_seen = poll;
+        cycles = cycles
+            .checked_add(elapsed)
+            .ok_or("Route duration overflow")?;
+        ticks += 1;
+        if changed != 0 {
+            if let Some((t, c, p, row)) = last_flip {
+                periods_ticks.push(ticks - t);
+                periods_cycles.push(cycles - c);
+                if ticks - t > worst.0 {
+                    worst = (ticks - t, p, poll, row);
+                }
+            }
+            last_flip = Some((ticks, cycles, poll, r));
         }
     }
+    let first_seen = first_seen.ok_or("No refreshes in the requested poll window")?;
+    if ticks < 2 {
+        return Err("The route window is too short to measure".into());
+    }
+    let flips = periods_ticks.len() + usize::from(last_flip.is_some());
+    let fps = 33_868_800.0 * flips as f64 / cycles as f64;
+    let finish = |report| Measurement {
+        bounds: (first_seen, last_seen),
+        fps,
+        report,
+    };
     let mut out = format!(
-        "frame cadence from the route log (no guest telemetry in this disc): {flips} presented frames over {ticks} vblanks = {:.1} fps\n",
-        NTSC_HZ * flips as f64 / ticks as f64
+        "Recorded polls {first_seen} through {last_seen}. {flips} presented frames over {ticks} vblanks, {fps:.2} FPS at emulated bus time.\n"
     );
+    if periods_ticks.is_empty() {
+        out.push_str("No complete presentation intervals.\n");
+        return Ok(finish(out));
+    }
     let count = |lo: i64, hi: i64| {
         periods_ticks
             .iter()
             .filter(|&&t| t >= lo && t <= hi)
             .count()
     };
+    let _ = writeln!(out, "Complete intervals by duration (vblanks)\n1 vblank {}, 2 vblanks {}, 3 vblanks {}, 4 or more {}",
+        count(1,1), count(2,2), count(3,3), count(4,i64::MAX));
     let _ = writeln!(
         out,
-        "frames by presentation period: 1 vblank {}, 2 vblanks {}, 3 vblanks {}, 4 or more {}",
-        count(1, 1),
-        count(2, 2),
-        count(3, 3),
-        count(4, i64::MAX)
+        "{}",
+        stats("presentation period cycles", &periods_cycles)
     );
-    let _ = writeln!(
-        out,
-        "{} (a 30 fps frame is 2 vblanks = {} cycles; this log cannot see work inside a period, build with telemetry: true for render and world cycles)",
-        stats("presentation period cycles", &periods_cycles),
-        thousands(TWO_VBLANK_CYCLES)
-    );
-    let over = periods_ticks.iter().filter(|&&t| t > 2).count();
-    let _ = writeln!(
-        out,
-        "frames slower than 30 fps (more than 2 vblanks): {over} of {}",
-        periods_ticks.len()
-    );
-    Ok(out)
+    let _ = writeln!(out, "Intervals slower than 30 fps (more than 2 vblanks): {} of {}. Longest gap {} vblanks between polls {} and {}.",
+        count(3, i64::MAX), periods_ticks.len(), worst.0, worst.1, worst.2);
+    if let Some(col) = route_tick {
+        let start = route.get(worst.3, col);
+        let end = route.get(worst.3 + worst.0 as usize, col);
+        if start < 0
+            || (1..=worst.0).any(|offset| {
+                start.checked_add(offset) != Some(route.get(worst.3 + offset as usize, col))
+            })
+        {
+            return Err("Discontinuous route ticks in the longest gap".into());
+        }
+        let _ = writeln!(out, "Display flips at route ticks {start} and {end}.");
+        if worst.2 > worst.1 {
+            let _ = writeln!(out, "Profile the lead-up with CORTEX_CYCLES_FROM={start} CORTEX_CYCLES_STOP={}. Poll stops can precede the ending flip.", worst.2);
+        }
+    }
+    Ok(finish(out))
 }
 
 /// Fixed simulation ticks that took longer than one vblank, over `rows`: the
@@ -335,9 +437,84 @@ pub fn summarize(
     route_summary(&route, from_poll)
 }
 
+const CPU_HEADER: &str = "route_tick,tape_frame,cpu_tick,bus_cycles,issue_cycles,ram_load_stall_cycles,stack_ram_load_stall_cycles,ram_store_stall_cycles,mmio_stall_cycles,icache_refill_stall_cycles,uncached_fetch_stall_cycles,gte_busy_stall_cycles,muldiv_interlock_stall_cycles,other_stall_cycles,profiled_cpu_cycles";
+/// Measure complete display intervals only, excluding warmup and partial frames.
+pub fn cpu_summary(route: &str, cycles: &str, start: u64) -> Result<String, String> {
+    let trace = Table::parse(route)?;
+    let idx = |name: &str| {
+        trace
+            .col(name)
+            .ok_or_else(|| format!("missing route column {name}"))
+    };
+    let polls = idx("port1_polls")?;
+    let flip = idx("display_start_changed")?;
+    let clock = idx("bus_cycles")?;
+    let tick = idx("route_tick")?;
+    let mut lines = cycles.lines();
+    if lines.next() != Some(CPU_HEADER) {
+        return Err("unsupported CPU profile columns".into());
+    }
+    let flips: Vec<_> = (0..trace.rows.len())
+        .filter(|&i| trace.get(i, polls) >= start as i64 && trace.get(i, flip) == 1)
+        .collect();
+    if flips.len() < 2 {
+        return Ok("CPU budget unavailable with fewer than two display changes\n".into());
+    }
+    let first = flips[0];
+    let last = flips[flips.len() - 1];
+    let frames = flips.len() - 1;
+    let mut sum = [0u64; 11];
+    for i in 0..trace.rows.len() {
+        let line = lines.next().ok_or("truncated CPU profile")?;
+        let bad = || format!("invalid CPU counters at route row {i}");
+        let row = line
+            .split(',')
+            .map(str::parse::<u64>)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| bad())?;
+        if row.len() != 15
+            || row[0] != trace.get(i, tick) as u64
+            || row[3] != trace.get(i, clock) as u64
+        {
+            return Err(bad());
+        }
+        if i <= first || i > last {
+            continue;
+        }
+        let v = &row[4..];
+        if v[2] > v[1] || v[..10].iter().sum::<u64>() - v[2] != v[10] {
+            return Err(bad());
+        }
+        for (s, n) in sum.iter_mut().zip(v) {
+            *s += n;
+        }
+    }
+    if lines.next().is_some() {
+        return Err("CPU profile exceeds route length".into());
+    }
+    let elapsed = trace.get(last, clock) - trace.get(first, clock);
+    if elapsed <= 0 || sum[10] != elapsed as u64 {
+        return Err("CPU profile disagrees with elapsed bus cycles".into());
+    }
+    let mean = elapsed as f64 / frames as f64;
+    let pct = |n: u64| 100.0 * n as f64 / elapsed as f64;
+    Ok(format!("CPU budget over {frames} display intervals, {mean:.0} cycles/frame ({:.1}% of 30 FPS budget). Issue {:.1}%, RAM loads {:.1}%, stack loads {:.1}%, stores {:.1}%, MMIO {:.1}%, I-cache {:.1}%, uncached {:.1}%, GTE {:.1}%, mul/div {:.1}%, other {:.1}%\n",100.*mean/TWO_VBLANK_CYCLES as f64,pct(sum[0]),pct(sum[1]-sum[2]),pct(sum[2]),pct(sum[3]),pct(sum[4]),pct(sum[5]),pct(sum[6]),pct(sum[7]),pct(sum[8]),pct(sum[9])))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cpu_interval_excludes_edges_and_splits_stack_loads() {
+        let route="route_tick,bus_cycles,port1_polls,display_start_changed\n0,0,0,1\n1,8,1,1\n2,18,2,1\n3,22,3,0";
+        let csv=format!("{CPU_HEADER}\n0,0,0,0,0,0,0,0,0,0,0,0,0,0,0\n1,1,8,8,8,0,0,0,0,0,0,0,0,0,8\n2,2,18,18,6,4,1,0,0,0,0,0,0,0,10\n3,3,22,22,4,0,0,0,0,0,0,0,0,0,4");
+        let report = cpu_summary(route, &csv, 1).unwrap();
+        assert!(report.contains("10 cycles/frame"));
+        assert!(report.contains("RAM loads 30.0%, stack loads 10.0%"));
+        assert!(cpu_summary(route, &csv.replace("6,4,1", "6,4,5"), 1).is_err());
+        assert!(cpu_summary(route, &csv.replace("18,18", "18,19"), 1).is_err());
+        assert!(cpu_summary(route, &csv, 2).unwrap().contains("unavailable"));
+    }
 
     #[test]
     fn percentiles_interpolate_and_thousands_group() {
@@ -349,8 +526,53 @@ mod tests {
     }
 
     #[test]
+    fn cadence_locates_a_stall_on_the_refresh_clock() {
+        let csv = "route_tick,port1_polls,bus_cycle_delta,display_start_changed\n2106,1947,571236,1\n2107,1949,571236,1\n2108,1951,571236,0\n2109,1951,571236,0\n2110,1951,571236,0\n2111,1952,571236,0\n2112,1954,571236,1\n";
+        let report = route_window(&Table::parse(csv).unwrap(), 1949, None).unwrap();
+        assert!(report.contains("route ticks 2107 and 2112"));
+        assert!(report.contains("CORTEX_CYCLES_FROM=2107 CORTEX_CYCLES_STOP=1954"));
+        let bad = Table::parse(&csv.replace("2112,", "2113,")).unwrap();
+        assert!(route_window(&bad, 1949, None).is_err());
+    }
+
+    #[test]
+    fn cadence_uses_bus_time_and_exact_poll_boundaries() {
+        let csv = "port1_polls,bus_cycle_delta,display_start_changed\n0,0,0\n9,571236,1\n10,571236,0\n10,571236,1\n11,571236,0\n12,571236,1\n13,571236,1\n";
+        let route = Table::parse(csv).unwrap();
+        assert!(Table::parse(&csv.replace("12,571236,1", "12,571236,")).is_err());
+        let text = route_window(&route, 10, Some(13)).unwrap();
+        assert!(
+            text.contains("2 presented frames over 4 vblanks, 29.65 FPS"),
+            "{text}"
+        );
+        assert!(text.contains("0 of 1. Longest gap 2 vblanks between polls 10 and 12"));
+        assert!(route_window(&route, 10, Some(11))
+            .unwrap()
+            .contains("No complete"));
+        assert!(route_window(&route, 10, Some(10)).is_err());
+        assert!(route_window(&route, 99, None).is_err());
+        for bad in ["12,0,1", "8,571236,1", "12,571236,2"] {
+            let route = Table::parse(&csv.replace("12,571236,1", bad)).unwrap();
+            assert!(route_window(&route, 10, None).is_err());
+        }
+    }
+
+    #[test]
+    fn cadence_comparison_requires_same_tape_and_complete_poll_bounds() {
+        let csv = "port1_polls,bus_cycle_delta,display_start_changed\n1,564480,1\n2,564480,0\n3,564480,0\n4,564480,1\n";
+        let a = Table::parse(csv).unwrap();
+        let b = Table::parse(&csv.replace("3,564480,0", "3,564480,1")).unwrap();
+        let run = |tape: &[u8], start, end| compare_cadence((&a, b"A"), (&b, tape), start, end);
+        assert!(run(b"A", 1, 5).unwrap().contains("+15.000 FPS"));
+        assert!(run(b"B", 1, 5).is_err());
+        assert!(run(b"A", 0, 5).is_err());
+        assert!(run(b"A", 1, 6).is_err());
+        assert!(run(b"A", 0, 0).is_err());
+    }
+
+    #[test]
     fn cadence_counts_flips_and_slow_frames() {
-        // 8 ticks: flips after ticks 2, 4 and 7, so periods of 3, 2 and 3 vblanks.
+        // Only the gaps between flips at ticks 2, 4 and 7 are complete.
         let mut csv = String::from(
             "route_tick,bus_cycles,bus_cycle_delta,display_start_changed,port1_polls\n",
         );
@@ -362,9 +584,9 @@ mod tests {
         }
         let text = summarize(&csv, None, 10).unwrap();
         assert!(text.contains("3 presented frames over 8 vblanks"), "{text}");
-        assert!(text.contains("2 vblanks 1, 3 vblanks 2"), "{text}");
+        assert!(text.contains("2 vblanks 1, 3 vblanks 1"), "{text}");
         assert!(
-            text.contains("slower than 30 fps (more than 2 vblanks): 2 of 3"),
+            text.contains("slower than 30 fps (more than 2 vblanks): 1 of 2"),
             "{text}"
         );
     }

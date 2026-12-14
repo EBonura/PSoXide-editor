@@ -19,6 +19,10 @@ pub struct Sample {
     pub poll: u64,
     /// Player position, EDITOR units.
     pub editor: [i32; 3],
+    /// Spring arm length in runtime units and collision flag, when logged.
+    pub arm: Option<(i32, bool)>,
+    /// True only when the logged motor is grounded without flight or attachment.
+    pub grounded: Option<bool>,
 }
 
 /// Pull the player's positions out of the emulator's output, each placed on
@@ -57,23 +61,30 @@ pub fn parse(output: &str, route_csv: &str) -> Vec<Sample> {
         else {
             continue;
         };
-        let values: Vec<i32> = rest
-            .split(',')
-            .filter_map(|v| v.trim().parse().ok())
-            .collect();
-        if values.len() < 4 {
+        // Keep field positions even on incomplete or older guest logs.
+        let mut fields = rest.split(',').map(|v| v.trim().parse::<i32>().ok());
+        let [Some(_), Some(x), Some(y), Some(z)] = std::array::from_fn(|_| fields.next().flatten())
+        else {
             continue;
-        }
+        };
+        // Skip eye, focus, yaw and pitch. A short arm on its own can
+        // also be an intentional change of stance or framing.
+        let arm = match (fields.nth(8).flatten(), fields.next().flatten()) {
+            (Some(length), Some(flag @ 0..=1)) if length >= 0 => Some((length, flag == 1)),
+            _ => None,
+        };
         // The last route row at or before this line's bus cycle.
         let at = ticks.partition_point(|(c, _)| *c <= cycles);
         let poll = at.checked_sub(1).map_or(0, |i| ticks[i].1);
         out.push(Sample {
             poll,
-            editor: [
-                values[1] * EDITOR_PER_RUNTIME,
-                values[2] * EDITOR_PER_RUNTIME,
-                values[3] * EDITOR_PER_RUNTIME,
-            ],
+            editor: [x, y, z].map(|v| v.saturating_mul(EDITOR_PER_RUNTIME)),
+            arm,
+            grounded: fields
+                .nth(7)
+                .flatten()
+                .filter(|v| (0..=7).contains(v))
+                .map(|v| v == 1),
         });
     }
     out
@@ -166,6 +177,25 @@ pub fn describe(samples: &[Sample], from_poll: u64, wanted: &[u64]) -> String {
         inside.len()
     );
     let lowest = inside.iter().map(|s| s.editor[1]).min().unwrap_or(0);
+    if inside.iter().any(|s| s.arm.is_some()) {
+        let mut runs = Vec::new();
+        for span in inside.split(|s| !matches!(s.arm, Some((_, true)))) {
+            if let Some(tight) = span.iter().min_by_key(|s| s.arm.unwrap().0) {
+                runs.push((tight.arm.unwrap().0, span, tight));
+            }
+        }
+        runs.sort_by_key(|r| r.0);
+        let _ = writeln!(
+            out,
+            "camera collision: {} pull-in(s), up to five closest shown",
+            runs.len()
+        );
+        for (length, span, tight) in runs.into_iter().take(5) {
+            let _ = writeln!(out, "  route polls {}..{}: min arm {length} runtime units at {} near {:?} (editor units)",
+                span[0].poll - from_poll, span[span.len()-1].poll - from_poll,
+                tight.poll - from_poll, tight.editor);
+        }
+    }
     let highest = inside.iter().map(|s| s.editor[1]).max().unwrap_or(0);
     let _ = writeln!(
         out,
@@ -247,7 +277,9 @@ mod tests {
             samples[0],
             Sample {
                 poll: 0,
-                editor: [4480, 64, 5760]
+                editor: [4480, 64, 5760],
+                grounded: None,
+                arm: None
             }
         );
         assert_eq!(samples[1].poll, 20);
@@ -256,5 +288,81 @@ mod tests {
         let text = describe(&samples, 0, &[0, 20]);
         assert!(text.contains("start [4480, 64, 5760]"), "{text}");
         assert!(text.contains("height range 64..80"), "{text}");
+        assert!(!text.contains("camera collision"));
+    }
+
+    #[test]
+    fn camera_contacts_exclude_warmup_and_intentional_zoom() {
+        let route = "bus_cycles,port1_polls\n0,0\n10,10\n20,20\n30,30\n40,40\n";
+        let mut log = String::new();
+        for (cycle, arm, hit) in [
+            (0, 20, 1),
+            (10, 150, 1),
+            (20, 102, 1),
+            (30, 80, 0),
+            (40, 170, 1),
+        ] {
+            writeln!(
+                log,
+                "[guest f0 c{cycle}] camera-pose,1,3,4,-5,0,0,0,0,0,0,0,0,{arm},{hit},"
+            )
+            .unwrap();
+        }
+        let text = describe(&parse(&log, route), 10, &[]);
+        assert!(text.contains("2 pull-in(s)"));
+        assert!(text.contains("0..10: min arm 102 runtime units at 10 near [48, 64, -80]"));
+        assert!(text.contains("30..30: min arm 170"));
+    }
+}
+/// Require ordered, supported visits to inclusive editor-space boxes.
+/// Each visit consumes a separate sample after warm-up.
+pub fn ground_route(
+    samples: &[Sample],
+    start: u64,
+    zones: &[[[i32; 3]; 2]],
+) -> Result<String, String> {
+    let mut route = samples.iter().filter(|s| s.poll >= start);
+    let mut report = String::new();
+    for (idx, [low, high]) in zones.iter().enumerate() {
+        let hit = route.find(|s| {
+            s.grounded == Some(true) && (0..3).all(|i| (low[i]..=high[i]).contains(&s.editor[i]))
+        });
+        let Some(sample) = hit else {
+            return Err(format!("{report}No grounded visit to zone {} {low:?}..{high:?}. Check the route and motor flags in the camera-pose log.",idx+1));
+        };
+        writeln!(
+            report,
+            "Ground zone {} at route poll {} {:?}.",
+            idx + 1,
+            sample.poll - start,
+            sample.editor
+        )
+        .unwrap();
+    }
+    Ok(report)
+}
+
+#[cfg(test)]
+mod visit_tests {
+    use super::*;
+    #[test]
+    fn requires_order_and_support_after_warmup() {
+        let route = "bus_cycles,port1_polls\n0,0\n100,10\n200,20\n300,30\n";
+        let mut log = String::new();
+        for (i, x, flag) in [(0, 1, 1), (1, 1, 2), (2, 2, 1), (3, 1, 1)] {
+            writeln!(
+                log,
+                "[guest f0 c{}] camera-pose,{i},{x},0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,{flag},",
+                i * 100
+            )
+            .unwrap();
+        }
+        let samples = parse(&log, route);
+        let a = [[16, 0, 0]; 2];
+        let b = [[32, 0, 0]; 2];
+        assert!(ground_route(&samples, 1, &[a, b]).is_err());
+        assert!(ground_route(&samples, 1, &[b, a]).is_ok());
+        assert!(ground_route(&samples, 1, &[b, b]).is_err());
+        assert!(ground_route(&[], 0, &[b]).is_err());
     }
 }

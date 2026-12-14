@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cortex Ignition • Sorting station texture study</title>
+<style>
+:root{color-scheme:dark;--ice:#8de3fa;--dim:#adbdc9;--edge:#334252}
+*{box-sizing:border-box}
+body{margin:0;background:#080f19;color:#edf4fa;font:16px/1.5 system-ui,sans-serif}
+main{width:min(100% - 48px,1300px);margin:32px auto}
+header,.bar,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header,footer{padding:15px 0;border-top:1px solid var(--edge)}
+small,a,button,figcaption{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.04em;color:var(--ice)}
+h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.08;margin:10px 0}
+p{color:var(--dim);margin:8px 0 18px}
+nav{display:flex;flex-wrap:wrap;gap:5px}
+button{flex:1 1 auto;padding:10px 13px;cursor:pointer;background:#10202e;border:1px solid var(--edge)}
+button[aria-pressed=true]{background:var(--ice);border-color:var(--ice);color:#0c131d}
+button:focus-visible{outline:2px solid white;outline-offset:2px}
+button:hover{border-color:var(--ice)}
+.bar{padding:18px 0}.bar b{font-size:18px}.bar div{display:flex;gap:5px}
+#frames{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+figure{margin:0}figcaption{margin:0 0 6px}figure:first-child figcaption{color:#efd3b3}
+img{display:block;width:100%;image-rendering:pixelated}
+#frames.wipe{position:relative;display:block;max-width:880px;margin:auto;--pct:50%}
+.wipe figure+figure{position:absolute;inset:0}
+.wipe figure+figure img{clip-path:inset(0 0 0 var(--pct))}
+.wipe figure+figure figcaption{text-align:right}
+.wipe::after{content:"";position:absolute;top:24px;bottom:0;left:var(--pct);width:1px;background:white;pointer-events:none}
+input{display:block;max-width:880px;width:100%;margin:15px auto;accent-color:var(--ice)}
+[hidden]{display:none!important}
+footer{font-size:14px;color:var(--dim);margin-top:22px}
+@media(max-width:710px){main{width:calc(100% - 24px);margin:12px auto}#frames{grid-template-columns:1fr}button{padding:8px}.bar{gap:8px}}
+</style>
+<main>
+<header><small>CORTEX IGNITION &nbsp; / &nbsp; SORTING STATION</small><a href="sorting-review.html">Earlier geometry study ↗</a></header>
+<h1>Texture review</h1>
+<p>Compare the same camera angles across both passes. Use the arrow keys to change views. Choose Wipe to move the dividing line.</p>
+<nav aria-label="View"></nav>
+<div class="bar"><b aria-live="polite" id="title"></b><div>
+<button id="pair" aria-pressed="true">Side by side</button>
+<button id="wipe" aria-pressed="false">Wipe</button>
+</div></div>
+<div id="frames">
+<figure><figcaption>01 &nbsp; ORIGINAL</figcaption><img id="old" width="640" style="height:auto" alt=""></figure>
+<figure><figcaption>02 &nbsp; REVISED</figcaption><img id="new" width="640" style="height:auto" alt=""></figure>
+</div>
+<input id="slider" type="range" min="0" max="100" value="50" aria-label="Original image width in percent" hidden>
+<footer><span>Editor previews with overlays hidden. Gameplay lighting and framing may differ.</span><small>640 × 480 &nbsp; / &nbsp; 4:3</small></footer>
+</main>
+<script>
+const views=/*CAPTURES*/[];
+const get=id=>document.getElementById(id), nav=document.querySelector('nav');
+let current=0;
+function choose(i){
+  current=(i+views.length)%views.length;
+  const [label,oldSrc,newSrc,changed]=views[current];
+  get('title').textContent=label+(changed?'':' · unchanged');
+  get('old').src=oldSrc; get('new').src=newSrc;
+  get('old').alt=label+', original'; get('new').alt=label+', revised';
+  Array.from(nav.children).forEach((b,k)=>b.setAttribute('aria-pressed',String(k===current)));
+}
+views.forEach(([name],i)=>{
+  const button=document.createElement('button');
+  button.textContent=name; button.onclick=()=>choose(i);
+  nav.append(button);
+});
+function compare(wipe){
+  get('frames').classList.toggle('wipe',wipe); get('slider').hidden=!wipe;
+  get('wipe').setAttribute('aria-pressed',String(wipe));get('pair').setAttribute('aria-pressed',String(!wipe));
+}
+get('wipe').onclick=()=>compare(true);
+get('pair').onclick=()=>compare(false);
+get('slider').oninput=()=>get('frames').style.setProperty('--pct',get('slider').value+'%');
+document.addEventListener('keydown',e=>{
+  if(e.target===get('slider')||e.altKey||e.ctrlKey||e.metaKey)return;
+  const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+  if(d){e.preventDefault();choose(current+d);nav.children[current].focus()}
+});
+if(views.length)choose(0);
+</script>
+</html>

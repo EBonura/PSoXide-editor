@@ -651,9 +651,10 @@ build-editor-playtest:
 # until the I-cache model's refill stalls over the traced tapes stop falling, and records the
 # placement it found in the layout. Run it when a build warns that the layout no longer binds
 # (a change to the placed code or to the size of the code ahead of it). The frontend is built here
-# unless LINK_ORDER_FRONTEND names one. LINK_ORDER_SEARCH_ROUNDS=0 keeps the greedy placement.
+# unless LINK_ORDER_FRONTEND names one. LINK_ORDER_SEARCH_PASSES=0 keeps the greedy placement.
 LINK_ORDER_FRONTEND ?=
-LINK_ORDER_SEARCH_ROUNDS ?= 600
+# Honor the old greedy-only switch without turning 600 random rounds into 600 passes.
+LINK_ORDER_SEARCH_PASSES ?= $(if $(filter 0,$(LINK_ORDER_SEARCH_ROUNDS)),0,4)
 link-order:
 	@test -n "$(LINK_ORDER_PROJECT)" || { echo "usage: make link-order LINK_ORDER_PROJECT=projects/<name>" >&2; exit 2; }
 	@set -eu; \
@@ -683,20 +684,20 @@ link-order:
 	done; \
 	cargo run -q --release --locked -p psoxide-pgo -- layout "$$work/link.map" "$$work/image.exe" \
 		"$$work"/*.words "$$work/greedy.layout"; \
-	if [ "$(LINK_ORDER_SEARCH_ROUNDS)" = 0 ]; then \
+	if [ "$(LINK_ORDER_SEARCH_PASSES)" = 0 ]; then \
 		cp "$$work/greedy.layout" "$$project/link-order.layout"; \
 	else \
 		set --; \
 		for trace in "$$work"/*.trace; do \
 			set -- "$$@" --trace "$$(basename "$$trace" .trace)" "$$work/link.map" "$$work/image.exe" "$$trace"; \
 		done; \
-		echo "[link-order] search, $(LINK_ORDER_SEARCH_ROUNDS) rounds"; \
+		echo "[link-order] conflict search, $(LINK_ORDER_SEARCH_PASSES) passes"; \
 		cargo run -q --release --locked -p psoxide-pgo -- search "$$work/greedy.layout" \
 			"$$work/link.map" "$$work/image.exe" "$(CURDIR)/sdk/psoxide.ld" \
-			"$$project/link-order.layout" "$$@" --start greedy --seed 1 \
-			--rounds $(LINK_ORDER_SEARCH_ROUNDS) > "$$work/search.log" 2>&1 \
+			"$$project/link-order.layout" "$$@" --start greedy \
+			--passes $(LINK_ORDER_SEARCH_PASSES) > "$$work/search.log" 2>&1 \
 			|| { tail -20 "$$work/search.log" >&2; exit 1; }; \
-		grep -v '^ *round ' "$$work/search.log" | tail -8; \
+		tail -8 "$$work/search.log"; \
 	fi; \
 	rm -rf "$$work"; \
 	echo "[link-order] wrote $$project/link-order.layout"
@@ -1045,6 +1046,51 @@ COMPONENTS_ARGS     ?=
 MATERIAL_AUDIT_ARGS ?=
 SDK_GIT    := https://github.com/EBonura/PSoXide
 
+# Develop the bay format against the sibling SDK without modifying the
+# locked component tree. Keep Cargo's artifacts outside the disposable tree.
+CORTEX_SDK ?= $(CURDIR)/../PSoXide
+.PHONY: cortex-mcp cortex-exchange cortex-link cortex-gallery cortex-cleft cortex-span cortex-sifter cortex-gallery-disc cortex-editor
+cortex-mcp cortex-exchange cortex-link cortex-gallery cortex-cleft cortex-span cortex-sifter cortex-gallery-disc cortex-editor: verify-components
+	@set -eu; \
+	if [ "$@" = cortex-editor ]; then mkdir -p .tools/cortex; stage=$$(mktemp -d "$(CURDIR)/.tools/cortex/play.XXXXXXXX"); else stage=$$(mktemp -d "$${TMPDIR:-/tmp}/cortex-mcp.XXXXXXXX"); fi; \
+	trap 'rm -rf "$$stage"' EXIT; \
+	cp -R Cargo.toml Cargo.lock rust-toolchain.toml crates sdk engine emu tools "$$stage/"; \
+	mkdir "$$stage/editor"; cp -R editor/crates editor/assets "$$stage/editor/"; \
+	for dir in assets projects docs; do ln -s "$(CURDIR)/$$dir" "$$stage/$$dir"; done; \
+	verbs=crates/psxed-project/src/grid/edit/verbs; \
+	cp "$(CORTEX_SDK)/$$verbs/capture.rs" "$(CORTEX_SDK)/$$verbs/capture_tests.rs" "$$stage/$$verbs/"; \
+	grid=crates/psxed-project/src/grid; \
+	cp "$(CORTEX_SDK)/$$grid/room.rs" "$(CORTEX_SDK)/$$grid/leaf_tests.rs" "$(CORTEX_SDK)/$$grid/mesh_span.rs" "$(CORTEX_SDK)/$$grid/mesh_faces.rs" "$$stage/$$grid/"; \
+	budget=crates/psxed-project/src/playtest; \
+	cp "$(CORTEX_SDK)/$$budget/budget.rs" "$(CORTEX_SDK)/$$budget/heap_budget.rs" "$$stage/$$budget/"; \
+	render=engine/crates/psx-grid/src/render; \
+	for part in mod doorway select emit frustum; do cp "$(CORTEX_SDK)/$$render/$$part.rs" "$$stage/$$render/"; done; \
+	export PSXED_GRID_LOD_FAR=4 PSXED_GRID_LOD_MIN_TILES=2 PSXED_GRID_LOD_JOIN=$${PSXED_GRID_LOD_JOIN:-1}; \
+	for file in engine/crates/psx-grid/src/format.rs $$grid/cook/mod.rs $$grid/cook/lod.rs $$grid/cook/leaf_collision.rs $$grid/cook/panels.rs $$budget/grid_world.rs \
+	    crates/psxed-project/src/scene_types.rs crates/psxed-project/src/units.rs \
+	    crates/psxed-project/src/resource_types.rs $$budget/cook_props_lights.rs $$budget/cook_entities.rs engine/crates/psx-level/src/lib.rs; do \
+	    cp "$(CORTEX_SDK)/$$file" "$$stage/$$file"; \
+	done; \
+	export CARGO_TARGET_DIR="$(CURDIR)/target" CARGO_BUILD_JOBS=3 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0; \
+	if [ "$@" = cortex-gallery-disc ]; then bash scripts/cortex-disc.sh "$$stage" "$(CORTEX_SDK)"; exit 0; fi; \
+	if [ "$@" = cortex-gallery ] || [ "$@" = cortex-sifter ]; then export PSXED_GRID_LOD_PERCENT=$${PSXED_GRID_LOD_PERCENT:-70} PSXED_GRID_LOD_REPEAT=$${PSXED_GRID_LOD_REPEAT:-1} PSXED_GRID_FACE_BANDS=$${PSXED_GRID_FACE_BANDS:-0,11,19}; fi; \
+	if [ "$@" = cortex-gallery ]; then (cd "$$stage" && cargo run --locked -p psxed-mcp --features traversal --example gallery); exit 0; fi; \
+	if [ "$@" = cortex-sifter ]; then (cd "$$stage" && cargo run --locked -p psxed-mcp --features traversal --example sifter); exit 0; fi; \
+	if [ "$@" = cortex-span ]; then (cd "$$stage" && cargo run --locked -p psxed-mcp --features traversal --example span); exit 0; fi; \
+	if [ "$@" = cortex-cleft ]; then (cd "$$stage" && cargo run --locked -p psxed-mcp --features traversal --example cleft); exit 0; fi; \
+	if [ "$@" = cortex-editor ]; then \
+		bash scripts/cortex/editor.sh "$$stage" "$(CORTEX_SDK)"; trap - EXIT; \
+		exit 0; \
+	fi; \
+	if [ "$@" != cortex-mcp ]; then \
+		(cd "$$stage" && cargo run --locked -p psxed-mcp --example $(subst cortex-,first-,$@)); \
+		exit 0; \
+	fi; \
+	(cd "$$stage" && cargo test --locked -p psxed-project --lib grid::edit::verbs::capture && cargo build --locked -p psxed-mcp --features traversal); \
+	mkdir -p .tools/cortex; \
+	cp "$$CARGO_TARGET_DIR/debug/psxed-mcp" .tools/cortex/psxed-mcp.new; \
+	mv .tools/cortex/psxed-mcp.new .tools/cortex/psxed-mcp
+
 SDK_INSTALL = cargo install --locked --git $(SDK_GIT) --rev $(SDK_REV) --root "$(SDK_TOOLS)"
 
 bootstrap:
@@ -1066,3 +1112,54 @@ cortex-ignition-v1-preburn-streaming-guard: cortex-ignition-v1-preburn-internal 
 		--cdda-log "$(CURDIR)/$(CORTEX_IGNITION_V1_PREBURN_OUT)/cdda-probe.log") > "$(CORTEX_IGNITION_V1_PREBURN_OUT)/streaming-guard.log" 2>&1; \
 	status=$$?; cat "$(CORTEX_IGNITION_V1_PREBURN_OUT)/streaming-guard.log"; exit $$status
 
+
+.PHONY: cortex-play
+cortex-play:
+	@test -x .tools/cortex/editor || { echo "Build the frontend with make cortex-editor" >&2; exit 1; }
+	@test -s build/cortex-gallery/Intake.cue && test -s build/cortex-gallery/Intake.bin || { echo "Build the disc with make cortex-gallery-disc" >&2; exit 1; }
+	@env -u PSOXIDE_EXE -u PSOXIDE_DISC -u PSOXIDE_AUTORUN .tools/cortex/editor --windowed --play "$(CURDIR)/build/cortex-gallery/Intake.cue"
+
+.PHONY: cortex-motion-disc
+cortex-motion-disc:
+	@$(MAKE) CORTEX_MOTION=1 cortex-gallery-disc
+
+.PHONY: cortex-motion
+cortex-motion:
+	@test -x .tools/cortex/editor || { echo "Build the frontend with make cortex-editor" >&2; exit 1; }
+	@test -s build/cortex-motion/Intake.cue && test -s build/cortex-motion/Intake.bin || { echo "Build the disc with make cortex-motion-disc" >&2; exit 1; }
+	@env -u PSOXIDE_EXE -u PSOXIDE_DISC -u PSOXIDE_AUTORUN .tools/cortex/editor --windowed --play "$(CURDIR)/build/cortex-motion/Intake.cue"
+
+.PHONY: cortex-stride-disc
+cortex-stride-disc:
+	@$(MAKE) CORTEX_MOTION=1 CORTEX_STRIDE=1 cortex-gallery-disc
+
+.PHONY: cortex-stride-profile
+cortex-stride-profile:
+	@python3 scripts/cortex/stride-layout.py
+
+.PHONY: cortex-stride-train
+cortex-stride-train:
+	@$(MAKE) CORTEX_STRIDE_TRAIN=1 PSOXIDE_GUEST_LAYOUT=off cortex-stride-disc
+	@cargo build --locked --release -p psoxide-pgo --bin psoxide-pgo
+	@python3 scripts/cortex/stride-layout.py --disc-dir build/cortex-stride/training --train
+
+.PHONY: cortex-stride
+cortex-stride:
+	@test -x .tools/cortex/editor || { echo "Build the frontend with make cortex-editor" >&2; exit 1; }
+	@test -s build/cortex-stride/Intake.cue && test -s build/cortex-stride/Intake.bin || { echo "Build the disc with make cortex-stride-disc" >&2; exit 1; }
+	@env -u PSOXIDE_EXE -u PSOXIDE_DISC -u PSOXIDE_AUTORUN .tools/cortex/editor --windowed --play "$(CURDIR)/build/cortex-stride/Intake.cue"
+
+.PHONY: cortex-profile
+cortex-profile: cortex-gallery-disc
+	@bash scripts/cortex/profile.sh
+
+.PHONY: cortex-crosscut-check
+cortex-crosscut-check:
+	@$(MAKE) CORTEX_CROSSCUT_CHECK=1 CORTEX_PANELS=0 cortex-gallery-disc
+	@bash scripts/cortex/crosscut.sh
+
+.PHONY: cortex-exchange-check
+cortex-exchange-check:
+	@$(MAKE) CORTEX_CROSSCUT_CHECK=1 CORTEX_PANELS=0 cortex-gallery-disc
+	@bash scripts/cortex/crosscut.sh exchange
+	@bash scripts/cortex/crosscut.sh answer

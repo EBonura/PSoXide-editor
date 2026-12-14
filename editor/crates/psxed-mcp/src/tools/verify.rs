@@ -16,6 +16,38 @@ use super::{png_block, EditorServer};
 
 /// Most shots one screenshot call renders.
 const MAX_SHOTS: usize = 8;
+#[derive(Debug, Deserialize, JsonSchema)]
+struct CadenceReq {
+    /// Saved emulator run directory containing route.csv.
+    run_dir: PathBuf,
+    /// Compare run_dir against this saved run. Both need identical tape.csv
+    /// files and full coverage of the explicit first_poll and end_poll range.
+    reference_dir: Option<PathBuf>,
+    /// First controller poll, inclusive. Omit to include boot.
+    first_poll: Option<u64>,
+    /// End controller poll, exclusive. Omit for the whole remainder.
+    end_poll: Option<u64>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+struct PressureReq {
+    /// Saved profile directory containing route.csv and window-samples.tsv.
+    run_dir: PathBuf,
+    /// Start of the reference 100-refresh window, a multiple of 100.
+    reference_tick: usize,
+    /// Start of the window to investigate, a multiple of 100.
+    target_tick: usize,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+struct GridDrawReq {
+    /// Directory printed by the diagnostic replay containing guest.log.
+    run_dir: PathBuf,
+    /// First camera-pose simulation tick, inclusive. Defaults to zero.
+    first_tick: Option<u32>,
+    /// Stop before this simulation tick. Defaults to the end of the replay.
+    end_tick: Option<u32>,
+}
 
 #[derive(Debug, Deserialize, JsonSchema)]
 struct ScreenshotReq {
@@ -47,12 +79,21 @@ struct PlaytestReq {
     frames: Option<Vec<u32>>,
     /// Route only: record the player's position every update (the guest's
     /// camera-pose-log feature) and report where the player was at each
-    /// returned frame, plus the start, end and height range of the path. It
-    /// is how you check the player actually crossed a bridge or climbed a
-    /// ramp rather than guessing from a picture. The logging costs a little
+    /// returned frame, plus the start, end and height range of the path.
+    /// Reports camera collisions with route polls, minimum camera arm
+    /// lengths and player locations in editor units. The logging costs a little
     /// guest time, so for a precise cost read run once without it. Default
     /// false.
     track_player: Option<bool>,
+    /// Visit up to 64 ordered grounded boxes on the route, each [[minX,minY,minZ],[maxX,maxY,maxZ]] in editor units. Enables tracking.
+    ground_zones: Option<Vec<[[i32; 3]; 2]>>,
+    /// Verify the first grapple in a route. Give the expected grounded player
+    /// position [x,y,z] in editor units. Requires 30 attached and then 30
+    /// grounded ticks within [128,32,128] of the landing. Enables tracking.
+    grapple_landing: Option<[i32; 3]>,
+    /// Require a charged heavy strike on one enemy from this landing.
+    /// Needs grapple_landing and a Cortex stance-exchange diagnostic disc.
+    grapple_strike: Option<bool>,
     /// Route only: build the disc with the guest's emulator-telemetry feature
     /// so the cost summary has render and world cycles per frame. Default
     /// true for a route. It costs guest RAM, so a level near the cap may not
@@ -60,6 +101,8 @@ struct PlaytestReq {
     /// back to a plain disc and the summary is frame cadence from the
     /// emulator's route log, with a note. Pass false to skip the attempt.
     telemetry: Option<bool>,
+    /// Route only. Include emulator CPU costs per displayed frame and stall breakdown. Defaults to false. When enabled guest telemetry defaults to false.
+    cpu_cycles: Option<bool>,
     /// Controller polls to run for (no route). One poll is one simulation
     /// tick. Under about 3000 the run is still in the menu and loading flow;
     /// 7000 reaches gameplay. Default 7000.
@@ -78,6 +121,82 @@ struct PlaytestReq {
 
 #[rmcp::tool_router(router = verify_router, vis = "pub(super)")]
 impl EditorServer {
+    #[rmcp::tool(
+        description = "Compare instruction samples per refresh and per displayed frame in two 100-refresh windows of one Cortex release profile. Use emulator route ticks from the profile summary. Reports subsystem totals and ranks functions by added samples per frame. Samples measure instruction activity, not stall cycles."
+    )]
+    async fn route_pressure(
+        &self,
+        Parameters(req): Parameters<PressureReq>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let read = |file: &str| {
+            let path = req.run_dir.join(file);
+            std::fs::read_to_string(&path)
+                .map_err(|e| ErrorData::invalid_params(format!("{} {e}", path.display()), None))
+        };
+        let report = cost::compare_windows(
+            &read("route.csv")?,
+            &read("window-samples.tsv")?,
+            req.reference_tick,
+            req.target_tick,
+        )
+        .map_err(|e| ErrorData::invalid_params(e, None))?;
+        Ok(CallToolResult::success(vec![ContentBlock::text(report)]))
+    }
+
+    #[rmcp::tool(
+        description = "Measure display cadence in a saved emulator route.csv over a controller poll range. Use this for release builds without guest telemetry. Reports actual recorded poll bounds, bus-time FPS, complete intervals over the two-refresh budget and the worst gap. Use controller polls, not camera ticks."
+    )]
+    async fn route_cadence(
+        &self,
+        Parameters(req): Parameters<CadenceReq>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let path = req.run_dir.join("route.csv");
+        let log = std::fs::read_to_string(&path)
+            .map_err(|e| ErrorData::invalid_params(format!("{} {e}", path.display()), None))?;
+        let invalid = |e: String| ErrorData::invalid_params(e, None);
+        let route = cost::Table::parse(&log).map_err(invalid)?;
+        let report = if let Some(reference) = req.reference_dir {
+            let (Some(first), Some(end)) = (req.first_poll, req.end_poll) else {
+                return Err(invalid("Comparison needs first_poll and end_poll".into()));
+            };
+            let read = |path: PathBuf| {
+                std::fs::read(&path).map_err(|e| invalid(format!("{} {e}", path.display())))
+            };
+            let csv = String::from_utf8(read(reference.join("route.csv"))?)
+                .map_err(|e| invalid(e.to_string()))?;
+            let baseline = cost::Table::parse(&csv).map_err(invalid)?;
+            cost::compare_cadence(
+                (&baseline, &read(reference.join("tape.csv"))?),
+                (&route, &read(req.run_dir.join("tape.csv"))?),
+                first,
+                end,
+            )
+        } else {
+            cost::route_window(&route, req.first_poll.unwrap_or(0), req.end_poll)
+        }
+        .map_err(invalid)?;
+        Ok(CallToolResult::success(vec![ContentBlock::text(report)]))
+    }
+
+    #[rmcp::tool(
+        description = "Rank rooms by submitted grid geometry in a saved diagnostic replay. Reports peak ticks, projected vertices, packets and distant tile replacements. Use camera-pose simulation ticks, independent of display ticks and input polls. Requires a run directory from scripts/cortex/crosscut.sh."
+    )]
+    async fn grid_draw_report(
+        &self,
+        Parameters(req): Parameters<GridDrawReq>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let path = req.run_dir.join("guest.log");
+        let log = std::fs::read_to_string(&path)
+            .map_err(|e| ErrorData::invalid_params(format!("{} {e}", path.display()), None))?;
+        let report = psxed_mcp::draws::report(
+            &log,
+            req.first_tick.unwrap_or(0),
+            req.end_tick.unwrap_or(u32::MAX),
+        )
+        .map_err(|e| ErrorData::invalid_params(e, None))?;
+        Ok(CallToolResult::success(vec![ContentBlock::text(report)]))
+    }
+
     #[rmcp::tool(
         description = "Render the editor's 3D preview (the PS1 renderer) from one or several camera poses. Poses: an EXACT eye (position plus look_at, or yaw_deg and pitch_deg; the camera is at position, no orbit) or an orbit around a target point or a node with distance, yaw and pitch. Heading: yaw_deg 0 looks north (-Z), 90 west (-X), 180 south, 270 east; pitch_deg positive looks UP (an orbit's raw pitch is the other way round). Up to 8 shots in one call via shots. It renders the STAGED document, saved or not. hide_player, hide_actors, hide_overlays (entity bounds boxes and light bulbs) or clean (all three; the preview has no HUD) leave things out: a shot from the entrance is inside the player's model unless hide_player is set. All positions are editor units (a new grid project's sector is 1280); use grid_plan for layout and this for materials, lighting, scale and whether a pose actually sees what you meant."
     )]
@@ -157,12 +276,41 @@ impl EditorServer {
     }
 
     #[rmcp::tool(
-        description = "Cook the (staged) project to a real PS1 disc, boot it in the emulator and play it headlessly: the only check that the level RUNS rather than merely cooking. With `route` (legs of stick, camera and button input over polls, e.g. walk forward 300 polls) it plays that path, returns frames along it, and summarises frame cost: fps, presentation periods, and with telemetry true the render and world cycle mean, p90, max and frames over the 1,128,960-cycle 30 fps budget. Without a route it runs the older fixed schedule. Slow: about half a minute to build, then roughly 8 seconds per thousand polls. Read port1-polls first: a run far short of the request stalled on a screen waiting for input."
+        description = "Cook the (staged) project to a real PS1 disc, boot it in the emulator and play it headlessly: the only check that the level RUNS rather than merely cooking. With `route` (legs of stick, camera and button input over polls, e.g. walk forward 300 polls) it plays that path, returns frames along it, and summarises frame cost: fps, presentation periods, and with telemetry true the render and world cycle mean, p90, max and frames over the 1,128,960-cycle 30 fps budget. Set ground_zones for ordered grounded visits. Set grapple_landing to the expected player position in editor units to check a grapple and landing. Without a route it runs the older fixed schedule. Slow: about half a minute to build, then roughly 8 seconds per thousand polls. Read port1-polls first: a run far short of the request stalled on a screen waiting for input."
     )]
     async fn playtest(
         &self,
         Parameters(req): Parameters<PlaytestReq>,
     ) -> Result<CallToolResult, ErrorData> {
+        let cpu_cycles = req.cpu_cycles.unwrap_or(false);
+        let zones = req.ground_zones.as_deref().unwrap_or_default();
+        if !zones.is_empty()
+            && (req.route.is_none()
+                || req.track_player == Some(false)
+                || zones.len() > 64
+                || zones.iter().any(|[lo, hi]| (0..3).any(|i| lo[i] > hi[i])))
+        {
+            return Err(ErrorData::invalid_params(
+                "ground_zones requires a tracked route and at most 64 ordered min/max boxes",
+                None,
+            ));
+        }
+        if cpu_cycles && req.route.is_none() {
+            return Err(ErrorData::invalid_params("cpu_cycles needs a route", None));
+        }
+        if req.grapple_strike == Some(true) && req.grapple_landing.is_none() {
+            return Err(ErrorData::invalid_params(
+                "grapple_strike needs grapple_landing",
+                None,
+            ));
+        }
+        if req.grapple_landing.is_some() && (req.route.is_none() || req.track_player == Some(false))
+        {
+            return Err(ErrorData::invalid_params(
+                "grapple_landing needs a route and player tracking",
+                None,
+            ));
+        }
         let frontend = self.frontend_path()?;
         let root = self.with(|workspace| workspace.render_root())?;
         let internal = |e: String| ErrorData::internal_error(e, None);
@@ -172,10 +320,12 @@ impl EditorServer {
             psxed_mcp::grid::read::cook_gate(project, &root.path)
         })?;
         let reuse = req.skip_build.unwrap_or(false) && !root.is_staged();
-        let track = req.track_player.unwrap_or(false);
+        let track = req
+            .track_player
+            .unwrap_or(req.grapple_landing.is_some() || !zones.is_empty());
         let routed = req.route.is_some();
         let telemetry_asked = req.telemetry;
-        let mut telemetry = telemetry_asked.unwrap_or(routed);
+        let mut telemetry = telemetry_asked.unwrap_or(routed && !cpu_cycles);
         let mut notes = String::new();
         let cue = if reuse {
             play::last_cue(&root.path).map_err(internal)?
@@ -216,13 +366,22 @@ impl EditorServer {
         let work = self.scratch.join("playtest");
         std::fs::create_dir_all(&work)
             .map_err(|e| internal(format!("create {}: {e}", work.display())))?;
-        let tape = work.join("route.csv");
+        let tape = work.join("tape.csv");
         std::fs::write(&tape, &built.csv)
             .map_err(|e| internal(format!("write {}: {e}", tape.display())))?;
         let route_len = built.polls - built.start;
         let interval = (built.polls / 50).clamp(10, 60);
-        let run = play::run_route(&frontend, &cue, &work, &tape, built.polls, interval, track)
-            .map_err(internal)?;
+        let run = play::run_route_with_cycles(
+            &frontend,
+            &cue,
+            &work,
+            &tape,
+            built.polls,
+            interval,
+            track,
+            cpu_cycles,
+        )
+        .map_err(internal)?;
 
         let mut text = notes;
         text.push_str(&run.report.route_summary(built.polls));
@@ -244,6 +403,12 @@ impl EditorServer {
             Ok(summary) => text.push_str(&summary),
             Err(e) => text.push_str(&format!("frame cost unavailable: {e}\n")),
         }
+        if let Some(csv) = run.cpu_cycles_csv.as_deref() {
+            text.push_str(
+                &cost::cpu_summary(&run.route_csv, csv, u64::from(built.start))
+                    .map_err(internal)?,
+            );
+        }
         if telemetry && telemetry_asked == Some(true) && !text.contains("guest telemetry") {
             text.push_str(
                 "telemetry was asked for but no telemetry rows came back; the disc may not have been built with it (skip_build reuses the last disc)\n",
@@ -254,14 +419,46 @@ impl EditorServer {
             Some(list) if !list.is_empty() => list.clone(),
             _ => (0..4).map(|i| route_len * i / 3).collect(),
         };
+        let mut failed = false;
         if track {
             let samples = track::parse(&run.log, &run.route_csv);
+            if !zones.is_empty() {
+                match track::ground_route(&samples, u64::from(built.start), zones) {
+                    Ok(report) => text.push_str(&report),
+                    Err(reason) => {
+                        failed = true;
+                        text.push_str(&format!("\n{reason}\n"));
+                    }
+                }
+            }
             let polls: Vec<u64> = wanted.iter().map(|p| u64::from(*p)).collect();
             text.push_str(&track::describe(&samples, u64::from(built.start), &polls));
             text.push_str(&track::describe_events(
                 &track::events(&run.log, &run.route_csv),
                 u64::from(built.start),
             ));
+        }
+        if let Some(target) = req.grapple_landing {
+            match psxed_mcp::grapple::check(&run.log, target) {
+                Ok(report) => {
+                    text.push_str(&format!("\n{report}\n"));
+                    if req.grapple_strike == Some(true) {
+                        match psxed_mcp::grapple::charged_cut(&run.log, &report) {
+                            Ok(tick) => {
+                                text.push_str(&format!("Charged drop connected at tick {tick}.\n"))
+                            }
+                            Err(reason) => {
+                                failed = true;
+                                text.push_str(&format!("Drop failed. {reason}\n"));
+                            }
+                        }
+                    }
+                }
+                Err(reason) => {
+                    failed = true;
+                    text.push_str(&format!("\nGrapple failed. {reason}\n"));
+                }
+            }
         }
         let mut blocks = vec![ContentBlock::text(String::new())];
         let mut seen = std::collections::BTreeSet::new();
@@ -292,7 +489,11 @@ impl EditorServer {
         blocks[0] = ContentBlock::text(text);
         // The frames and logs are scratch; the disc is the big file.
         let _ = std::fs::remove_dir_all(work.join("frames"));
-        Ok(CallToolResult::success(blocks))
+        Ok(if failed {
+            CallToolResult::error(blocks)
+        } else {
+            CallToolResult::success(blocks)
+        })
     }
 }
 

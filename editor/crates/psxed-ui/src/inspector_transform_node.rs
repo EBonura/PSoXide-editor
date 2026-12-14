@@ -3975,6 +3975,10 @@ pub(crate) fn draw_node_kind_editor(
                     psxed_project::LogicNodeKind::Relay => "Relay",
                     psxed_project::LogicNodeKind::Multisource { .. } => "Multisource",
                     psxed_project::LogicNodeKind::Door { .. } => "Door",
+                    #[cfg(feature = "traversal")]
+                    psxed_project::LogicNodeKind::Ladder { .. } => "Ladder",
+                    #[cfg(feature = "traversal")]
+                    psxed_project::LogicNodeKind::Lift { .. } => "Lift",
                     psxed_project::LogicNodeKind::Timer { .. } => "Timer",
                     psxed_project::LogicNodeKind::Hazard { .. } => "Hazard",
                 };
@@ -4015,6 +4019,31 @@ pub(crate) fn draw_node_kind_editor(
                                 refusal: String::new(),
                             };
                             changed = true;
+                        }
+                        #[cfg(feature = "traversal")]
+                        {
+                            use psxed_project::LogicNodeKind::{Ladder, Lift};
+                            let ladder = matches!(logic_kind, Ladder { .. });
+                            if ui.selectable_label(ladder, "Ladder").clicked() && !ladder {
+                                *logic_kind = Ladder {
+                                    height: 2560,
+                                    direction: psxed_project::DoorSide::North,
+                                    dismount: 1280,
+                                    ticks: 90,
+                                };
+                                *persistent = false;
+                                changed = true;
+                            }
+                            let lift = matches!(logic_kind, Lift { .. });
+                            if ui.selectable_label(lift, "Lift").clicked() && !lift {
+                                *logic_kind = Lift {
+                                    box_prop: String::new(),
+                                    distance: 2560,
+                                    ticks: 120,
+                                };
+                                *persistent = false;
+                                changed = true;
+                            }
                         }
                         let is_timer =
                             matches!(logic_kind, psxed_project::LogicNodeKind::Timer { .. });
@@ -4069,6 +4098,64 @@ pub(crate) fn draw_node_kind_editor(
                     }
                 }
                 psxed_project::LogicNodeKind::Relay => {}
+                #[cfg(feature = "traversal")]
+                psxed_project::LogicNodeKind::Ladder {
+                    height,
+                    direction,
+                    dismount,
+                    ticks,
+                } => {
+                    use psxed_project::DoorSide::*;
+                    ui.weak("Place the node at the foot of the ladder. Choose the direction onto the upper landing.");
+                    ui.horizontal(|ui| {
+                        for (side, label) in [
+                            (North, "North"),
+                            (East, "East"),
+                            (South, "South"),
+                            (West, "West"),
+                        ] {
+                            changed |= ui.selectable_value(direction, side, label).changed();
+                        }
+                    });
+                    for (label, value) in [
+                        ("Rise ", height),
+                        ("Step onto landing ", dismount),
+                        ("Travel ticks ", ticks),
+                    ] {
+                        changed |= ui
+                            .add(egui::DragValue::new(value).range(1..=32767).prefix(label))
+                            .changed();
+                    }
+                }
+                #[cfg(feature = "traversal")]
+                psxed_project::LogicNodeKind::Lift {
+                    box_prop,
+                    distance,
+                    ticks,
+                } => {
+                    ui.weak("Use a solid, unbreakable Box Prop at the lower stop.");
+                    ui.horizontal(|ui| {
+                        ui.label("Deck");
+                        changed |= ui.text_edit_singleline(box_prop).changed();
+                    });
+                    if box_prop.trim().is_empty() {
+                        ui.colored_label(Color32::LIGHT_RED, "Enter the deck node name.");
+                    }
+                    changed |= ui
+                        .add(
+                            egui::DragValue::new(distance)
+                                .range(1..=32767)
+                                .prefix("Rise "),
+                        )
+                        .changed();
+                    changed |= ui
+                        .add(
+                            egui::DragValue::new(ticks)
+                                .range(1..=32767)
+                                .prefix("Travel ticks "),
+                        )
+                        .changed();
+                }
                 psxed_project::LogicNodeKind::Multisource { required } => {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("Required inputs").color(STUDIO_TEXT_WEAK));

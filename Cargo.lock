@@ -3291,6 +3291,7 @@ dependencies = [
 name = "psoxide-hazard"
 version = "0.1.0"
 dependencies = [
+ "psoxide-size",
  "psx-disasm",
  "psx-gate",
  "psx-residency",
@@ -3368,6 +3369,7 @@ name = "psoxide-size"
 version = "0.1.0"
 dependencies = [
  "rustc-demangle",
+ "serde_json",
 ]
 
 [[package]]
@@ -3749,9 +3751,11 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "image",
+ "psx-asset",
  "psx-level",
  "psxed-format",
  "psxed-project",
+ "psxed-tex",
  "rmcp",
  "ron",
  "schemars",

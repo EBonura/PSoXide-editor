@@ -94,7 +94,8 @@ A route becomes a poll-bound input tape: sample N is what the guest reads at its
 
 * `track_player` builds the disc with the guest's `camera-pose-log` and reports the player's position (editor units) at each returned frame, its start and end, its height range (a fall shows as a low minimum) and one point a second. It is how you check a bridge was crossed instead of reading it off a picture.
 * With `track_player` the report also lists the hook runtime's own events by route poll (`hook events (route poll): arch:attached at 296, arch:drop at 410`): `arch:attached` (hanging from a hook point), `arch:drop` (let go), `arch:blocked` (the flight hit something), `arch:timeout` (the hold ran out). It is how a perch is checked.
-* `telemetry` (on by default for a route) builds with `emulator-telemetry` and reports render cycles, world (room draw) cycles and frame work per presented frame: mean, p90, max, and how many exceeded the 1,128,960 cycle work budget of a 30 fps frame. It costs guest RAM, so a level near the cap may not link with it: unless you asked for it by name the build then falls back to a plain disc, and the summary is frame cadence from the emulator's route log (presented frames, fps, how many took more than two vblanks). `track_player` adds a little guest-side logging, so read cost from a run without it.
+* Set `cpu_cycles` to true on a `playtest` route to measure emulator cycles between display changes after warmup. This includes waits. The report separates stack reads from other RAM reads and shows the percentage of the 30 FPS budget used. It needs at least two display changes. Guest telemetry defaults to off in this mode. Set both flags explicitly to collect both reports.
+* `telemetry` (on by default for a route unless `cpu_cycles` is true) builds with `emulator-telemetry` and reports render cycles, world (room draw) cycles and frame work per presented frame: mean, p90, max, and how many exceeded the 1,128,960 cycle work budget of a 30 fps frame. It costs guest RAM, so a level near the cap may not link with it: unless you asked for it by name the build then falls back to a plain disc, and the summary is frame cadence from the emulator's route log (presented frames, fps, how many took more than two vblanks). `track_player` adds a little guest-side logging, so read cost from a run without it.
 * `frames` are polls after the route starts; the nearest captured frame is returned.
 
 Without a `route`, `playtest` runs the older fixed schedule (tap CROSS through the menus, optionally walk forward) for `polls` polls.
@@ -205,3 +206,45 @@ Added with the verbs they belong to, each as a wrapper over that verb's own edit
 ## The proof
 
 `editor/crates/psxed-mcp/tests/grid_level.rs` builds a small level from a fresh New Grid Project using only tool calls over the stdio protocol (a pit crossed by a plane bridge, a second room at another height joined by a ghosted opening and a plane ramp, a banded wall in three materials, a FIT 2 x 2 floor patch, two lights, the player), validates it, takes a checkpoint and restores it, saves, and cooks the saved file. The geometry runs in a few seconds with no extra setup. `PSXED_MCP_VERIFY=shots` also renders three screenshots; `PSXED_MCP_VERIFY=1` builds a disc and walks the route, asserting from the tracked path that the player crossed the bridge without falling and ended on the gallery floor. `PSXED_MCP_PNG_DIR` keeps the pictures.
+
+### Checking a captured wall finish
+
+Use `grid_check_style` on the source bounds before saving a module. For
+Counterflow's recessed gauge, use room 0, from [9, 0] through [11, 2]. The
+command captures the bay in memory, serializes it, reads it back, rebinds
+material names, clears the original edge finishes in a scratch grid and
+repeats the bay at its original floor height. It compares the actual grid
+faces, including material IDs, texel coordinates and band indices. A list of
+changed cells tells you where to use `grid_sector` and `grid_bands`. A
+zero count applies to this placement only. Review the rotated bay and its
+joins in the destination with `screenshot` and `grid_walkability`.
+
+The pinned SDK at 9593b2a1 loses derived-wall overrides on capture. The
+local SDK changes add relative edge keys, local band indices, material
+rebinding and relocation of absolute cuts. Old leaf-only files still load.
+Recapture an old module from its source room to recover missing bands.
+Lights, free planes and placed meshes are separate from the grid check.
+
+### Local Cortex build
+
+Run `make cortex-editor` from the editor checkout with the development SDK
+in `../PSoXide` (override with `CORTEX_SDK`). This verifies the locked tree
+and builds the traversal frontend and MCP server together. The three Cortex
+entries in `.mcp.json` launch `.tools/cortex/psxed-mcp` with the matching
+`.tools/cortex/editor` frontend and separate scratch directories. Use
+`make cortex-mcp` for the bay capture tests and a server-only rebuild.
+The standard server still targets `projects/default` and uses the locked SDK.
+
+The captured styles are in `projects/cortex-intake/styles/`. Check the
+Pressure gauge over [9, 0] through [11, 2] and Bridge crest over [7, 15]
+through [13, 18]. The bridge is sloped. Its ends have different heights,
+so design a matching transition before using multiple copies. The command
+checks a single placement and does not guarantee compatible connections.
+
+### Verify a grapple landing
+
+Open the `cortex-cleft` MCP server and pass [the Crown route](../cortex/replays/crown-playtest.json) as the arguments to `playtest`. It starts from boot, aims at the broken crown above the Weigh House and drops to the east walk. The saved input sequence reproduces `docs/cortex/replays/crown.csv`. The MCP scratch directory retains the controller tape in `playtest/tape.csv` and the emulator output in `playtest/route.csv`.
+
+For another approach, set `grapple_landing` to the intended player foot position in editor units. The check enables tracking and follows the first grapple. Include at least 30 attached updates and leave the stick neutral for at least 30 grounded updates after landing. The first ground contact and the next 29 ticks must stay within 128 units on each horizontal axis and 32 vertically. A timeout, blocked flight, missed latch or unsafe landing returns a tool error with the playtest report. A later grapple is outside this check. A drop event alone does not establish whether the player chose to release.
+
+The report uses simulation ticks. Frame requests and the event list use controller polls. A Circle release consumes an update before the camera pass, so the checker permits one missing pose only across a logged drop. The final field of a new camera pose record holds the grounded, attached and flying bits (1, 2 and 4). Older recordings still work for regular path reports. Rebuild the diagnostic disc for a landing check. Use the normal release for FPS measurements.

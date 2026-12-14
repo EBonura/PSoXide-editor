@@ -132,7 +132,18 @@ impl EditorServer {
     }
 
     #[rmcp::tool(
-        description = "Capture the bay in a rectangle of WORLD sectors as a named style stored with the project (its styles folder), listed by grid_style_list and usable as a corridor style (repeated along the path)."
+        description = "Dry-run a bay capture in WORLD sectors. Serializes the bay, binds its materials, replays it in a scratch grid and compares rendered face geometry, materials and UVs per cell. Reports changed cells and rotation support. Writes nothing."
+    )]
+    async fn grid_check_style(
+        &self,
+        Parameters(req): Parameters<make::StyleCheckReq>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let text = self.with(|workspace| make::check_style(workspace.document()?, &req))?;
+        Ok(text_result(text))
+    }
+
+    #[rmcp::tool(
+        description = "Capture the bay in a rectangle of WORLD sectors as a named style stored with the project (its styles folder), listed by grid_style_list and usable as a corridor style (repeated along the path). Check the rectangle with grid_check_style first to identify any lost finishes."
     )]
     async fn grid_capture_style(
         &self,
@@ -238,5 +249,29 @@ impl EditorServer {
         Parameters(req): Parameters<TiltReq>,
     ) -> Result<CallToolResult, ErrorData> {
         self.make_edit("grid_tilt", |p, _| make::tilt(p, &req))
+    }
+}
+
+#[cfg(feature = "traversal")]
+#[rmcp::tool_router(router = traversal_router, vis = "pub(super)")]
+impl EditorServer {
+    #[rmcp::tool(
+        description = "Create an editable Ladder logic node. Position is the bottom in editor units. Rise and dismount are editor units. Direction points onto the upper landing. Supply the surrounding geometry separately."
+    )]
+    async fn grid_ladder(
+        &self,
+        Parameters(req): Parameters<make::LadderReq>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.make_edit("grid_ladder", |p, _| make::ladder(p, &req))
+    }
+
+    #[rmcp::tool(
+        description = "Create an editable Lift logic node and a solid deck at the lower stop. Position is the centre of the top surface in editor units. Rise, width, depth and thickness are editor units."
+    )]
+    async fn grid_lift(
+        &self,
+        Parameters(req): Parameters<make::LiftReq>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.make_edit("grid_lift", |p, _| make::lift(p, &req))
     }
 }

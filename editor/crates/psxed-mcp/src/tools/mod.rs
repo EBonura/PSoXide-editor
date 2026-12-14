@@ -97,6 +97,9 @@ impl EditorServer {
             ("planes", Self::planes_router()),
             ("meshes", Self::meshes_router()),
             ("verbs", Self::verbs_router()),
+            #[cfg(feature = "traversal")]
+            ("make", Self::make_router() + Self::traversal_router()),
+            #[cfg(not(feature = "traversal"))]
             ("make", Self::make_router()),
             ("natural", Self::natural_router()),
             ("verify", Self::verify_router()),

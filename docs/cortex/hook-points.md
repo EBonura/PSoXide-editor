@@ -1,5 +1,13 @@
 # Elevated hook traversal
 
+## Gallery and Sifter
+
+Slot 41 uses HookLaunch at 10 Hz and normal playback speed. The knees compress for 12 simulation ticks. The feet leave the deck after tick 15. The actor accelerates along the swept segment and turns beneath the raised hand. The turn ends six ticks before the catch at tick 42. Both shoulder and leg chains stay visible. The cloth frame follows the motor while the neck and turn supply inertia. The crystal burst starts at tick 12. Fragments start returning at tick 22. The hand catches at tick 42 and the body becomes solid at tick 58 as the legs swing out. Keys 7 and 13 match the resting grip in ArchPerch (frame 7, zero-based). The six swing intervals each last eight ticks. A shot takes priority over the swing. Releasing blends the resting grip into Fall for 12 ticks. The charged drop strike keeps its own action.
+
+In the editor checkout, run the motion baker with `--grapple-only` after baking RangedAim. This regenerates ArchPerch and HookLaunch together. Keep the binding at speed 256 and disable in-place compensation. Test both crown.csv and plunge.csv in Gallery. Sifter keeps only the east walk and uses crown.csv.
+
+## Original Graybox Reach prototype
+
 Graybox Reach has three Hook Point nodes and three solid raised platforms near
 the starting courtyard. Hook transforms are landing foot positions, in authored
 world units. The runtime marker floats 96 units (1536 authored units) above each
@@ -79,3 +87,50 @@ neutral-stick versus full-stick replay produced identical flight screenshots.
 Flight-v2 review media and validation logs are in `build/graybox-reach/hooks/flight-v2/`.
 
 Latest dash-reuse build and replay evidence: `build/graybox-reach/hooks/dash-reuse/`.
+
+## Return channel study
+
+Open projects/cortex-span/project.ron with the traversal editor. Run
+`make cortex-span` to regenerate from the saved Cleft and
+`CORTEX_SPAN=1 make cortex-gallery-disc` to export to build/cortex-span.
+This overwrites the study on regeneration. The source Cleft stays intact.
+
+The only fragment is across the open channel. Take the west incline to reach
+the far bank on foot, or climb out of the channel along the east side after
+a missed crossing. The generator checks walkability from the approach,
+the far side and the bed. It also checks both corners of each longitudinal
+floor seam on the entrance and both ramps. The arrival deck is 1600 grid
+units above the departure deck. The drain is 1600 units below it.
+
+Use the pad-poll tapes under docs/cortex/replays on the Span release disc.
+Both span.csv (fragment) and span-west.csv (incline) open the ASSAY 07
+message by poll 2930. The span-drain.csv fall opens ASSAY 08 and returns
+to the entrance deck via the east incline. The two ridges flanking the far
+bank are decorative. The entrance has a continuous ceiling across bays
+11–13. Generation checks its seams both along and across the passage.
+
+Use span-drain-playtest.json for the MCP playtest. Each ground_zones entry
+is a pair of inclusive minimum and maximum positions in editor units. The
+checker requires separate, ordered ground contacts after warm-up. The
+tracked run reached the drain, the east slope and the entrance deck at
+polls 2701, 3168 and 3410. Airborne and attached samples do not count.
+
+### Inspect a passage
+
+Run `grid_check_seams` on a continuous run of single-storey sectors. In
+Cleft and Return Channel the entrance uses the following world coordinates.
+
+```json
+{"room":3,"from":[10,-21],"to":[12,-19],"show":"both"}
+```
+
+The query compares both endpoints of each internal edge. It reports missing
+panels and height changes in grid units. Use `floor` for an open deck or
+`ceiling` above steps. Leave intentional ledges outside the rectangle.
+Subdivided sectors and stacked spans need separate inspection.
+
+Both generators join the Weigh House to the last rib using the same panel
+profiles. To repair just these three panels in an existing Cleft copy, run
+the traversal-enabled cleft example with `--repair-entry` in the editor
+workspace. The full generator discards the Gallery-only strike crown so
+the shelf keeps its original movement slot.

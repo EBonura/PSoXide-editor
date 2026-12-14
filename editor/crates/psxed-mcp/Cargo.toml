@@ -11,7 +11,11 @@ description = "MCP server exposing PSoXide level authoring to an agent: grid geo
 name = "psxed-mcp"
 path = "src/main.rs"
 
+[features]
+traversal = []
+
 [dependencies]
+psx-asset = { workspace = true }
 psxed-project = { workspace = true }
 psxed-format  = { workspace = true }
 # The guest rules file `combat::flow_rules` includes reads its numbers off psx_level::CombatStats.
@@ -27,3 +31,22 @@ tokio    = { version = "1", features = ["rt", "macros", "io-std", "sync"] }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+psxed-tex = { workspace = true }
+
+[[example]]
+name = "gallery"
+required-features = ["traversal"]
+
+[[example]]
+name = "cleft"
+required-features = ["traversal"]
+
+[[example]]
+name = "sifter"
+required-features = ["traversal"]
+
+[[example]]
+name = "span"
+required-features = ["traversal"]

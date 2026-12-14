@@ -1,0 +1,23 @@
+{
+  "warmup_polls": 0,
+  "telemetry": false,
+  "frames": [2210, 2520, 2701, 2880, 3168, 3410],
+  "ground_zones": [
+    [[14000,1568,-36000],[15800,1632,-35000]],
+    [[16800,2200,-34500],[19200,3000,-31500]],
+    [[14500,3568,-29000],[16000,3632,-26600]]
+  ],
+  "route": [
+    {"polls":450}, {"polls":190,"dir":"forward"},
+    {"polls":196,"dir":"left"}, {"polls":1344,"dir":"forward"},
+    {"polls":33,"dir":"right"}, {"polls":87,"dir":"forward"},
+    {"polls":10}, {"polls":100,"dir":"left"},
+    {"polls":10}, {"polls":240,"dir":"forward"},
+    {"polls":15}, {"polls":59,"dir":"right"},
+    {"polls":8}, {"polls":10,"buttons":["cross"]},
+    {"polls":168}, {"polls":10,"buttons":["cross"]},
+    {"polls":70}, {"polls":120,"dir":"right"},
+    {"polls":10}, {"polls":200,"dir":"back"},
+    {"polls":10}, {"polls":80,"dir":"left"}, {"polls":80}
+  ]
+}

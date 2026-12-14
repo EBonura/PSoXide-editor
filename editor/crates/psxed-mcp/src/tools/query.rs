@@ -12,6 +12,17 @@ use psxed_mcp::grid::{self, Cells, Materials};
 
 use super::project::SceneReq;
 use super::{png_block, EditorServer};
+#[derive(Debug, Deserialize, JsonSchema)]
+struct SeamsReq {
+    scene: Option<usize>,
+    room: Option<usize>,
+    /// First world sector [x,z].
+    from: [i32; 2],
+    /// Last world sector, inclusive. Omit for one cell.
+    to: Option<[i32; 2]>,
+    /// Defaults to both floor and ceiling.
+    show: Option<MapShow>,
+}
 
 #[derive(Debug, Deserialize, JsonSchema)]
 struct SectorReq {
@@ -66,6 +77,23 @@ struct WallsReq {
 
 #[rmcp::tool_router(router = query_router, vis = "pub(super)")]
 impl EditorServer {
+    #[rmcp::tool(
+        description = "Check one continuous rectangular corridor or ramp in world sectors. Requires from. Set show to floor, ceiling or both (default). Reports the first missing surface or mismatched edge with its coordinates. Single-storey whole sectors only. Exclude intentional openings and steps."
+    )]
+    async fn grid_check_seams(
+        &self,
+        Parameters(req): Parameters<SeamsReq>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.grid_read(req.scene, |world, _| {
+            let room = grid::pick_room(world, req.room)?;
+            let from = req.from;
+            grid::seams::check(
+                &world.rooms[room],
+                Cells { from, to: req.to },
+                req.show.unwrap_or(MapShow::Both),
+            )
+        })
+    }
     #[rmcp::tool(
         description = "The grid world's rooms: index, name, origin, size, vertical offset (y_offset, 256 per click), ambient, wall mode, default wall material, band sets, planes, and each room's extent in editor units. The first call when building: room indices are what every geometry tool takes."
     )]

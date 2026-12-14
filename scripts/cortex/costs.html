@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cortex Ignition / CPU budget</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:3vw;max-width:1200px;background:#080f17;color:#edf7ff;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}
+header,section,nav,.line{display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+header{font:14px monospace;color:#85dedf;letter-spacing:1px;border-bottom:1px solid #334956;padding-bottom:14px}
+h1{font-size:clamp(26px,4vw,44px);letter-spacing:-1px;font-weight:500;margin:24px 0 0}h2{font-size:18px;font-weight:550}
+p,small{color:#aec7d4}p{margin:6px 0 18px}section{align-items:start;margin-bottom:16px}article{flex:1 1 330px;min-width:0}
+#meter{height:12px;background:#ffad70;margin:16px 0 6px}#target{background:#82dede;height:100%}
+.line{gap:5px;font-size:14px;padding:3px 0}.line i{flex:1;height:8px;background:#1e3040}.line b{display:block;background:#8dbbfa;height:100%}.line span{width:165px}.line strong{width:56px;text-align:right;font:14px monospace}
+input,select{font:inherit;background:#10202d;color:inherit;border:1px solid #466175;border-radius:4px;padding:7px;max-width:100%}
+#rank{max-height:490px;overflow:auto;border:1px solid #273c4c}table{border-collapse:collapse;width:100%;font:13px/1.4 monospace}thead{position:sticky;top:0;background:#112334}td,th{text-align:right;border-bottom:1px solid #233548;padding:9px}td:first-child,th:first-child{text-align:left;overflow-wrap:anywhere;min-width:176px}td:nth-child(2){color:#8be6e3}
+button{background:none;color:inherit;cursor:pointer;font:inherit;border:none;padding:0}button:hover,button:focus-visible,th[aria-sort]{color:#83e4e5;text-decoration:underline}th[aria-sort=descending] button:after{content:' ↓'}th[aria-sort=ascending] button:after{content:' ↑'}
+footer{margin:14px 0;color:#aec7d4;font-size:13px}
+</style>
+<header><b>CORTEX IGNITION</b><span>PS1 &nbsp; / &nbsp; CPU BUDGET</span></header>
+<h1 id="title"></h1><p id="interval"></p>
+<section><article><h2>Cycles per displayed frame</h2><div id="meter"><div id="target"></div></div><div class="line"><span style="width:auto;color:#82dede">30 FPS budget</span><span style="width:auto;color:#ffad70" id="over"></span></div><p id="budget"></p><small>Frame rate uses complete refresh intervals. The costs below include the partial refresh at the end of the replay.</small></article>
+<article><h2>Where the CPU spent time</h2><div id="breakdown"></div></article></section>
+<nav><h2>Function costs</h2><label>Group <select id="group"><option value="-1">All groups</option></select></label><input id="query" type="search" placeholder="Find a function" aria-label="Find a function"></nav>
+<p id="summary" aria-live="polite"></p>
+<div id="rank"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
+<footer id="footer"></footer>
+<script>
+const rows=[__FUNCTIONS__], [start,end,first,last,flips,complete,open]=__WINDOW__;
+const el=id=>document.getElementById(id), fmt=v=>Math.round(v).toLocaleString('en-US'), total=complete+open;
+const groups=['Grid drawing','Facet reflections','Collision and traversal','Other 3D and animation','Controller','Unmapped','Other code'];
+const pct=n=>(100*n/total).toFixed(2)+'%';
+el('interval').textContent='Route ticks '+(start+1)+'–'+end+'  ·  Controller polls '+first+'–'+last+'  ·  '+flips+' display flips';
+if(flips===0){
+ el('title').textContent='No new frame during '+(end-start)+' refreshes';
+ const card=el('meter').closest('article');
+ card.querySelector('h2').textContent='Inside a frame';
+ el('meter').hidden=true;
+ card.querySelector('.line').style.display='none';
+ el('budget').textContent=fmt(total)+' CPU cycles captured. Extend the window through a display flip to measure frame rate.';
+ card.querySelector('small').textContent='The breakdown includes the partial refresh at the end of the replay.';
+}else{
+const mean=complete/flips, goal=33868800/30;
+el('title').textContent=(33868800/mean).toFixed(2)+' FPS  /  '+fmt(mean)+' cycles per frame';
+el('target').style.width=Math.min(100,100*goal/mean)+'%';
+el('over').textContent=mean>goal?((1-goal/mean)*100).toFixed(1)+'% to save':'Within budget';
+el('budget').textContent='Target '+fmt(goal)+' cycles. '+(mean>goal?'Save ':'Spare ')+fmt(Math.abs(mean-goal))+' cycles per frame on average.';
+}
+el('footer').textContent='Verified '+fmt(complete)+' complete cycles and '+fmt(open)+' partial cycles against the CPU trace. Entry hits count executions of the first mapped instruction, including jumps back to it. Calls already underway may have zero hits. Other columns show cycles or share of total time. Stack loads are separated from other RAM reads. Functions include inlined work and exclude callees. Groups follow linker symbol names.';
+const labels=['Issue','RAM reads','Stack reads','RAM writes','MMIO','Instruction cache','Uncached fetch','GTE busy','Multiply / divide','Other'];
+for(const [name,g,c,hits] of rows){ c[1]-=c[2]; c.push(hits) }
+const sum=(list,k)=>list.reduce((n,r)=>n+r[2][k],0);
+const order=labels.map((_,i)=>i).sort((a,b)=>sum(rows,b)-sum(rows,a));
+for(const i of order){
+ const n=sum(rows,i);if(!n)continue;
+ const line=document.createElement('div');line.className='line';
+ line.innerHTML='<span>'+labels[i]+'</span><i><b style="width:'+pct(n)+'"></b></i><strong>'+pct(n)+'</strong>';
+ line.title=fmt(n)+' cycles';el('breakdown').append(line);
+}
+groups.forEach((s,i)=>el('group').add(new Option(s,i)));
+let sort=10,desc=true;
+const cols=[-1,10,11,...order.filter(i=>sum(rows,i))];
+for(const k of cols){
+ const th=document.createElement('th'),btn=document.createElement('button');
+ btn.textContent=k<0?'Function':k===10?'Share':k===11?'Entry hits':labels[k];btn.onclick=()=>{desc=k===sort?!desc:k>=0;sort=k;draw()};
+ th.append(btn);el('head').append(th);
+}
+function draw(){
+ const q=el('query').value.toLowerCase(),group=Number(el('group').value);
+ const shown=rows.filter(([name,g])=>(group<0||group===g)&&name.toLowerCase().includes(q));
+ shown.sort((a,b)=>(desc?-1:1)*(sort<0?a[0].localeCompare(b[0]):a[2][sort]-b[2][sort]));
+ Array.from(el('head').children).forEach((th,i)=>{th.removeAttribute('aria-sort');if(cols[i]===sort)th.setAttribute('aria-sort',desc?'descending':'ascending')});
+ el('summary').textContent=shown.length+' functions  ·  '+pct(sum(shown,10))+' of all cycles';
+ const body=el('body');body.replaceChildren();
+ for(const [name,g,c] of shown){
+   const tr=body.insertRow();tr.title=groups[g]+' · '+fmt(c[10])+' cycles';
+   for(const k of cols)tr.insertCell().textContent=k<0?name:k===10?pct(c[10]):fmt(c[k]);
+ }
+ el('rank').scrollTop=0;
+}
+el('query').oninput=el('group').onchange=draw;draw();
+</script></html>

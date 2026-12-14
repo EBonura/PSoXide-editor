@@ -13,7 +13,7 @@ use psxed_project::grid::edit::verbs::bay_corridor::{
 };
 use psxed_project::grid::edit::verbs::bridge::{build_bridge, BridgeParams};
 use psxed_project::grid::edit::verbs::building::{build_building, BuildingParams};
-use psxed_project::grid::edit::verbs::capture::{capture_bay, BayTemplate};
+use psxed_project::grid::edit::verbs::capture::{capture_bay, repeat_bay, Along, BayTemplate};
 use psxed_project::grid::edit::verbs::corridor::{
     lay_corridor, CorridorParams, LegShape, Waypoint,
 };
@@ -818,6 +818,85 @@ pub struct CaptureReq {
     pub name: String,
 }
 
+/// Verify a saved bay by laying it back in a disposable copy of the source.
+/// Clear the previous edge finishes first so a lossy capture cannot pass
+/// just because the original wall overrides were still in the room.
+pub fn check_style(project: &ProjectDocument, r: &StyleCheckReq) -> Result<String, String> {
+    use psxed_project::grid::{faces::cell_faces_with, uv::ProjectUvDefaults, Axis};
+    let index = crate::resolve_scene(project, r.scene)?;
+    let world = project.scenes[index].world.grid().ok_or("no grid world")?;
+    let room = pick_room(world, r.room)?;
+    let rect = r.cells.rect();
+    check_rect(&rect)?;
+    let source = &world.rooms[room];
+    if source.local(rect.min).is_none() || source.local(rect.max).is_none() {
+        return Err("The whole capture rectangle must be inside the selected room".into());
+    }
+    let mut bay = capture_bay(world, room, rect).map_err(|e| e.describe())?;
+    bay.name_materials(project);
+    let text = ron::ser::to_string(&bay).map_err(|e| e.to_string())?;
+    let saved: BayTemplate = ron::from_str(&text).map_err(|e| e.to_string())?;
+    let bound = saved.bound_to(project, roles(project));
+    let mut copy = world.clone();
+    let lo = rect.min.map(|v| v * 4);
+    let hi = rect.max.map(|v| (v + 1) * 4);
+    copy.rooms[room].edge_overrides.retain(|k| {
+        let len = i32::from(k.len);
+        k.x < lo[0]
+            || k.z < lo[1]
+            || k.x + if k.axis == Axis::Z { 0 } else { len } > hi[0]
+            || k.z + if k.axis == Axis::X { 0 } else { len } > hi[1]
+    });
+    repeat_bay(
+        &mut copy,
+        room,
+        &bound,
+        rect.min,
+        Along::Z,
+        1,
+        bay.reference,
+    )
+    .map_err(|e| e.describe())?;
+    let defaults = ProjectUvDefaults(project);
+    let mut changed = Vec::new();
+    let mut total = 0;
+    let mut bands = 0;
+    let mut restored = 0;
+    for cell in rect.cells() {
+        let [x, z] = source.local(cell).unwrap();
+        let mut before = Vec::new();
+        let mut after = Vec::new();
+        cell_faces_with(world, &defaults, room, x, z, &mut before);
+        cell_faces_with(&copy, &defaults, room, x, z, &mut after);
+        total += before.len();
+        bands += before.iter().filter(|f| f.band.is_some()).count();
+        restored += after.len();
+        if before != after {
+            changed.push(cell);
+        }
+    }
+    let count = changed.len();
+    changed.truncate(8);
+    let turn = if bound.turned(1).is_ok() {
+        "supported"
+    } else {
+        "unsupported"
+    };
+    Ok(format!("Grid round trip: {total} faces ({bands} banded), {restored} after replay. {count} changed cells, first eight {changed:?}. Quarter turn {turn}. Compared grid geometry, material IDs and texel coordinates at the original position. Scene lights, props and runtime collision are outside this check."))
+}
+
+/// An inclusive source rectangle for a read-only style check.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct StyleCheckReq {
+    /// Scene index, defaults to the active scene.
+    pub scene: Option<usize>,
+    /// Source grid room.
+    pub room: Option<usize>,
+    /// World sector bounds.
+    #[serde(flatten)]
+    pub cells: Cells,
+}
+
 /// Capture the bay and store it in the project's `styles/` folder.
 pub fn capture_style(
     project: &ProjectDocument,
@@ -827,6 +906,7 @@ pub fn capture_style(
     let index = crate::resolve_scene(project, r.scene)?;
     let world = project.scenes[index].world.grid().ok_or("no grid world")?;
     let room = pick_room(world, r.room)?;
+    check_rect(&r.cells.rect())?;
     let mut bay = capture_bay(world, room, r.cells.rect()).map_err(|e| e.describe())?;
     bay.name_materials(project);
     let name: String = r
@@ -1332,3 +1412,8 @@ pub fn tilt(project: &mut ProjectDocument, r: &TiltReq) -> Result<String, String
         out.tilted, out.steep
     ))
 }
+
+#[cfg(feature="traversal")]
+mod traversal;
+#[cfg(feature="traversal")]
+pub use traversal::{ladder,lift,LadderReq,LiftReq};
