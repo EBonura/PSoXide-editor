@@ -12,6 +12,9 @@ jobs:
     env:
       WGPU_BACKEND: vulkan
       XDG_RUNTIME_DIR: /tmp
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -27,6 +30,8 @@ jobs:
       - run: make material-audit
       - run: make fmt-check
       - run: make check CARGO_FLAGS=--locked
+      - name: Build the editor frontend for MCP screenshot tests
+        run: cargo build --locked -p psoxide-emulator --features editor --bin psoxide-emulator
       - name: Test the workspace with the headless Mesa Vulkan driver
         env:
           RUST_TEST_THREADS: "1"
