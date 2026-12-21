@@ -190,7 +190,11 @@ pub(crate) fn slice_polygon_by_depth(
         // for the near one.
         let distance = |v: &PreviewClipVertex| {
             let d = i64::from(v.view.z) - i64::from(mid);
-            if far { d } else { -d }
+            if far {
+                d
+            } else {
+                -d
+            }
         };
         let mut piece: Vec<PreviewClipVertex> = Vec::with_capacity(poly.len() + 2);
         let mut previous = poly[poly.len() - 1];

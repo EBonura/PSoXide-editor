@@ -1413,7 +1413,7 @@ pub fn tilt(project: &mut ProjectDocument, r: &TiltReq) -> Result<String, String
     ))
 }
 
-#[cfg(feature="traversal")]
+#[cfg(feature = "traversal")]
 mod traversal;
-#[cfg(feature="traversal")]
-pub use traversal::{ladder,lift,LadderReq,LiftReq};
+#[cfg(feature = "traversal")]
+pub use traversal::{ladder, lift, LadderReq, LiftReq};

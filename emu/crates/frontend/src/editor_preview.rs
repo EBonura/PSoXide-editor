@@ -16,7 +16,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 use emulator_core::gpu::GpuCmdLogEntry;
-use psx_engine::{PRIMITIVE_PACKET_SLOT_WORDS, PrimitivePacketArena, PrimitivePacketScratch};
+use psx_engine::{PrimitivePacketArena, PrimitivePacketScratch, PRIMITIVE_PACKET_SLOT_WORDS};
 use psx_gpu::material::{BlendMode, TextureMaterial};
 use psx_gpu::ot::OrderingTable;
 use psx_gpu::prim::QuadGouraud;

@@ -478,7 +478,9 @@ fn draw_enemy_behavior_fields(
     {
         changed |= ui
             .checkbox(&mut enemy.signal_scout, "Flying scout · signal allies")
-            .on_hover_text("Place on a flat landing pad. Reaction ticks set the time to interrupt the alarm.")
+            .on_hover_text(
+                "Place on a flat landing pad. Reaction ticks set the time to interrupt the alarm.",
+            )
             .changed();
     }
     ui.label(RichText::new("Awareness & patrol").strong());

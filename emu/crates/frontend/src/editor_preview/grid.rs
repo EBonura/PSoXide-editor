@@ -15,7 +15,7 @@ use super::*;
 use super::grid_cache::{
     BoxSource, GridGeometry, LazyBox, PreparedFace, PreparedPiece, PreparedRoom, RoomsToDraw,
 };
-use psxed_project::grid::faces::{GridFace, cell_faces_with};
+use psxed_project::grid::faces::{cell_faces_with, GridFace};
 use psxed_project::grid::lighting::{BakeRig, Gather, GiField, LightScene};
 use psxed_project::grid::mesh_faces::{mesh_faces_with, placed as placed_mesh};
 use psxed_project::grid::plane_faces::plane_faces_with;
@@ -533,22 +533,18 @@ vt 0 0.875\nvt 2.5 0.875\nvt 2.5 0\nvt 0 0\nf 1/1 2/2 3/3 4/4\n";
         assert!(faces.iter().all(|f| !f.double_sided));
         let pieces: Vec<_> = prepared.iter().flat_map(|f| &f.pieces).collect();
         assert!(!pieces.is_empty());
-        assert!(
-            pieces
-                .iter()
-                .all(|p| p.shade.sidedness() == MaterialFaceSidedness::Both)
-        );
+        assert!(pieces
+            .iter()
+            .all(|p| p.shade.sidedness() == MaterialFaceSidedness::Both));
     }
 
     #[test]
     fn a_mesh_with_a_front_material_stays_one_sided() {
         let (_, prepared) = prepared_wall(MaterialFaceSidedness::Front);
-        assert!(
-            prepared
-                .iter()
-                .flat_map(|f| &f.pieces)
-                .all(|p| p.shade.sidedness() == MaterialFaceSidedness::Front)
-        );
+        assert!(prepared
+            .iter()
+            .flat_map(|f| &f.pieces)
+            .all(|p| p.shade.sidedness() == MaterialFaceSidedness::Front));
     }
 
     /// The cook places a mesh face's texel UVs by whole texture tiles only

@@ -6,7 +6,6 @@
 //! shape (see `docs/editor-mcp-plan-2026-09-18.md`).
 
 pub mod combat;
-pub mod motion;
 pub mod cost;
 pub mod draws;
 pub mod duel;
@@ -14,6 +13,7 @@ pub mod edit;
 pub mod grapple;
 pub mod grid;
 pub mod inspect;
+pub mod motion;
 pub mod nodes;
 pub mod play;
 pub mod route;
