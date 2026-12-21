@@ -35,6 +35,7 @@ jobs:
       - name: Test the workspace with the headless Mesa Vulkan driver
         env:
           RUST_TEST_THREADS: "1"
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: "bash ${{ github.workspace }}/.github/test-runner.sh"
           RUST_MIN_STACK: "8388608"
           LP_NUM_THREADS: "2"
         run: |

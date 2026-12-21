@@ -10,7 +10,7 @@ use psxed_project::{
 };
 
 #[path = "sorting/tiles.rs"]
-mod tiles;
+pub mod tiles;
 use std::path::Path;
 
 fn mat(id: u16) -> Option<ResourceId> {

@@ -10,7 +10,7 @@ use std::path::Path;
 fn copy_tree(src: &Scene, dst: &mut Scene, node: NodeId, parent: NodeId) -> NodeId {
     let n = src.node(node).unwrap();
     let id = dst.add_node(parent, n.name.clone(), n.kind.clone());
-    dst.node_mut(id).unwrap().transform = n.transform.clone();
+    dst.node_mut(id).unwrap().transform = n.transform;
     for &child in &n.children {
         copy_tree(src, dst, child, id);
     }

@@ -209,7 +209,15 @@ fn open(world: &World) -> (EditorWorkspace, ScratchProjectDir) {
         World::Starter => {
             let source =
                 Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../projects/grid-starter");
-            crate::starter_catalogue::copy_dir_recursive(&source, &dir).unwrap();
+            // Only the tracked project and its assets are fixture inputs. In particular,
+            // never inherit a developer's saved camera from .psxed-view.ron.
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::copy(source.join("project.ron"), dir.join("project.ron")).unwrap();
+            crate::starter_catalogue::copy_dir_recursive(
+                &source.join("assets"),
+                &dir.join("assets"),
+            )
+            .unwrap();
             EditorWorkspace::open_directory(&dir).unwrap()
         }
         World::DpLike => {
@@ -293,6 +301,11 @@ impl Screen {
 
 fn shoot(world: &World, screen: Screen) {
     let (mut ws, _guard) = open(world);
+    if matches!(world, World::Starter) && matches!(screen, Screen::TriangleSelected) {
+        // Framing sets the pivot and radius, preserving the reference shot's orbit.
+        ws.camera_rig.yaw = 63_695;
+        ws.camera_rig.pitch = 3_828;
+    }
     let pose = match screen {
         Screen::World3d | Screen::NothingSelected => "view=3d".to_string(),
         Screen::Plan => "view=plan".to_string(),

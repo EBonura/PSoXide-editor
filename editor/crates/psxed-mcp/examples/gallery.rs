@@ -78,7 +78,7 @@ fn fittings(root: &Path) -> Result<(), String> {
             };
         }
         if a < 15 {
-            if a >= 8 && a <= 12 && b >= 39 && b <= 58 {
+            if (8..=12).contains(&a) && (39..=58).contains(&b) {
                 return [12, 14, 15, 15, 13][(a - 8) as usize];
             }
             return [3, 1, 8, 6, 5, 5, 4, 3, 1, 0][(a - 5) as usize];

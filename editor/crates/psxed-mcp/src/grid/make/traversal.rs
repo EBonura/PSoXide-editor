@@ -128,8 +128,8 @@ pub fn lift(p: &mut ProjectDocument, r: &LiftReq) -> Result<String, String> {
     check(s, &deck, r.position, r.rise, r.ticks)?;
     if r.width < 32
         || r.depth < 32
-        || r.width % 2 != 0
-        || r.depth % 2 != 0
+        || !r.width.is_multiple_of(2)
+        || !r.depth.is_multiple_of(2)
         || !(16..=32767).contains(&r.thickness)
     {
         return Err("use even deck dimensions of at least 32 and thickness 16..32767".into());

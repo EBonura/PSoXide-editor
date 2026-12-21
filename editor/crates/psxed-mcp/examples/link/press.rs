@@ -329,13 +329,8 @@ fn scale(x: i32, y: i32) -> u8 {
                 3
             }
         }
-        2116..=2399 => {
-            if (u - v).abs() < 3 {
-                15
-            } else {
-                7
-            }
-        }
+        2116..=2399 if (u - v).abs() < 3 => 15,
+        2116..=2399 => 7,
         2400..=2808 => {
             if d < 2 {
                 2
@@ -435,10 +430,8 @@ pub fn finish(p: &mut ProjectDocument, root: &Path) -> Result<(), String> {
                     tri.uv.flip = [false, z % 2 == 0];
                 } else if matches!(x, 9 | 12) && (-14..=-4).contains(&z) {
                     tri.material = Some(rail);
-                } else if (4..=6).contains(&z) || (23..=25).contains(&z) {
-                    if (2..19).contains(&x) {
-                        tri.material = Some(if matches!(z, 4 | 25) { sill } else { deck });
-                    }
+                } else if ((4..=6).contains(&z) || (23..=25).contains(&z)) && (2..19).contains(&x) {
+                    tri.material = Some(if matches!(z, 4 | 25) { sill } else { deck });
                 }
                 if [deck, rail, sill, vent]
                     .iter()

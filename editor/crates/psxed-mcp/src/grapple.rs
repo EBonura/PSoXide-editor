@@ -195,11 +195,10 @@ pub fn charged_cut(log: &str, crossing: &Crossing) -> Result<u32, String> {
                 attack = true
             }
             "player attack:start" if attack => return Err("Another swing replaced the drop".into()),
-            "exchange:heavy-hit" if attack => {
-                if hit.replace(tick).is_some() {
-                    return Err("Multiple contacts in a single-target drop".into());
-                }
+            "exchange:heavy-hit" if attack && hit.is_some() => {
+                return Err("Multiple contacts in a single-target drop".into());
             }
+            "exchange:heavy-hit" if attack => hit = Some(tick),
             _ => {}
         }
     }

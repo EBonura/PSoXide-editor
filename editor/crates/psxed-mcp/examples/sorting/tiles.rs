@@ -282,6 +282,7 @@ impl Tile {
         format!("level_textures/intake_{}.psxt", self.name)
     }
 }
+/// Register the five sorting materials in tile order.
 pub fn register(p: &mut ProjectDocument) -> [ResourceId; 5] {
     TILES.each_ref().map(|t| {
         let mut m = MaterialResource::opaque(Some(t.path()));
@@ -291,6 +292,7 @@ pub fn register(p: &mut ProjectDocument) -> [ResourceId; 5] {
         p.add_resource(format!("Sorting / {}", t.name), ResourceData::Material(m))
     })
 }
+/// Encode each tile and optionally write it to the project.
 pub fn bake(root: &Path, write: bool) -> Result<(), String> {
     if write {
         fs::create_dir_all(root.join("level_textures")).map_err(|e| e.to_string())?;
@@ -374,6 +376,7 @@ fn worn_plate(x: i32, y: i32) -> u8 {
     }
     grain(x, y, c as u8)
 }
+/// Write the worn service plate texture to the project.
 pub fn service_plate(root: &Path) -> Result<(), String> {
     let t = Tile {
         name: "casing",

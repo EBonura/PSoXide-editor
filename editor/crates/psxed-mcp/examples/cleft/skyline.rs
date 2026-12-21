@@ -129,7 +129,7 @@ pub fn paint() -> ([[u8; 3]; 16], Vec<u8>) {
             ] {
                 let u = x - left;
                 let v = y - top;
-                if v >= -12 && v < 0 && (u == 2 || (u == width - 2 && v >= -6)) {
+                if (-12..0).contains(&v) && (u == 2 || (u == width - 2 && v >= -6)) {
                     c = 2;
                 }
                 if v == -12 && u == 2 {
