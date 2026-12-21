@@ -27,5 +27,14 @@ jobs:
       - run: make material-audit
       - run: make fmt-check
       - run: make check CARGO_FLAGS=--locked
-      - run: cargo test --locked --workspace --features psoxide-emulator/editor
+      - name: Test the workspace with the headless Mesa Vulkan driver
+        env:
+          RUST_TEST_THREADS: "1"
+          RUST_MIN_STACK: "8388608"
+          LP_NUM_THREADS: "2"
+        run: |
+          driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+          test -f "$driver"
+          export VK_DRIVER_FILES="$driver"
+          cargo test --locked --workspace --features psoxide-emulator/editor
       - run: make lint
