@@ -3975,9 +3975,7 @@ pub(crate) fn draw_node_kind_editor(
                     psxed_project::LogicNodeKind::Relay => "Relay",
                     psxed_project::LogicNodeKind::Multisource { .. } => "Multisource",
                     psxed_project::LogicNodeKind::Door { .. } => "Door",
-                    #[cfg(feature = "traversal")]
                     psxed_project::LogicNodeKind::Ladder { .. } => "Ladder",
-                    #[cfg(feature = "traversal")]
                     psxed_project::LogicNodeKind::Lift { .. } => "Lift",
                     psxed_project::LogicNodeKind::Timer { .. } => "Timer",
                     psxed_project::LogicNodeKind::Hazard { .. } => "Hazard",
@@ -4098,6 +4096,11 @@ pub(crate) fn draw_node_kind_editor(
                     }
                 }
                 psxed_project::LogicNodeKind::Relay => {}
+                #[cfg(not(feature = "traversal"))]
+                psxed_project::LogicNodeKind::Ladder { .. }
+                | psxed_project::LogicNodeKind::Lift { .. } => {
+                    ui.weak("Open the traversal editor to change climbing and lift settings.");
+                }
                 #[cfg(feature = "traversal")]
                 psxed_project::LogicNodeKind::Ladder {
                     height,
